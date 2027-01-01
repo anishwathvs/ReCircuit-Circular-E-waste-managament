@@ -12,7 +12,7 @@
 
 ## Before submitting
 
-1. Add the remaining authors, college and e-mail addresses in the `\author` block. Only the name credited in the repository is there now. If there is more than one author, change "The author thanks" in the Acknowledgement.
+1. Add the remaining authors, college and e-mail addresses in the `\author` block. Only Ishanth Kumar A is listed now. If there is more than one author, change "The author thanks" in the Acknowledgement.
 2. Read sections 2, 3 and 6 of the validation report.
 3. Check the page limit and the rules on AI assistance of the chosen journal or conference, and disclose its use where required.
 
