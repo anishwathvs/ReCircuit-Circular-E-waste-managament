@@ -73,7 +73,12 @@ export const api = {
     fetch(`${API_BASE}/auth/me`, {
       headers: getHeaders(),
     }).then(handleResponse),
-
+  // ECO-TRAP RFID Tracking
+  getRfidScans: () =>
+    fetch(`${API_BASE}/iot/rfid/scans`, {
+      headers: getHeaders(),
+      cache: 'no-store',
+    }).then(handleResponse),
   // Products
   submitProduct: (data: any) =>
     fetch(`${API_BASE}/products`, {

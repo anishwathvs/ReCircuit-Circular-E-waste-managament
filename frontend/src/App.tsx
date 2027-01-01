@@ -29,6 +29,7 @@ import { UserProfilePage } from './pages/user/UserProfilePage';
 
 // Admin Dashboard Pages
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
+import { AdminRfidPage } from './pages/admin/AdminRfidPage';
 import { AdminRequestsPage } from './pages/admin/AdminRequestsPage';
 import { AdminAgentsPage } from './pages/admin/AdminAgentsPage';
 import { AdminRefurbishmentPage } from './pages/admin/AdminRefurbishmentPage';
@@ -156,6 +157,7 @@ const AppContent: React.FC = () => {
             }
           >
             <Route index element={<AdminOverviewPage />} />
+            <Route path="rfid" element={<AdminRfidPage />} />
             <Route path="requests" element={<AdminRequestsPage />} />
             <Route path="agents" element={<AdminAgentsPage />} />
             <Route path="refurbishment" element={<AdminRefurbishmentPage />} />

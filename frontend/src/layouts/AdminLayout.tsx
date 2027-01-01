@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import {
@@ -14,6 +15,7 @@ import {
   Bell,
   Laptop,
   LogOut,
+  ScanLine,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { NotificationDrawer } from '../components/NotificationDrawer';
@@ -25,6 +27,7 @@ export const AdminLayout: React.FC = () => {
 
   const navItems = [
     { name: 'Dashboard', path: '/dashboard/admin', icon: LayoutDashboard, end: true },
+    { name: 'ECO-TRAP', path: '/dashboard/admin/rfid', icon: ScanLine },
     { name: 'Requests', path: '/dashboard/admin/requests', icon: Inbox },
     { name: 'Agents', path: '/dashboard/admin/agents', icon: Users },
     { name: 'Refurbishment', path: '/dashboard/admin/refurbishment', icon: Wrench },
@@ -37,7 +40,7 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F8FAF7] flex">
-      {/* 1. SIDEBAR matching reference image */}
+      {/* 1. SIDEBAR */}
       <aside className="w-64 bg-white border-r border-[#E5EBE5] flex flex-col justify-between shrink-0 p-4 sticky top-0 h-screen overflow-y-auto">
         <div className="space-y-6">
           {/* Logo */}
@@ -104,7 +107,7 @@ export const AdminLayout: React.FC = () => {
 
       {/* 2. MAIN CONTENT AREA */}
       <main className="flex-1 overflow-y-auto min-h-screen flex flex-col">
-        {/* Top bar matching reference */}
+        {/* Top bar */}
         <header className="h-16 bg-white border-b border-[#E5EBE5] px-6 flex items-center justify-between sticky top-0 z-30">
           <div className="relative w-80 max-w-full">
             <Search className="w-4 h-4 text-[#6B756E] absolute left-3 top-1/2 transform -translate-y-1/2" />
@@ -125,7 +128,7 @@ export const AdminLayout: React.FC = () => {
               <span className="w-2 h-2 rounded-full bg-[#16834D] absolute top-1.5 right-1.5" />
             </button>
 
-            {/* Profile Pill matching reference */}
+            {/* Profile Pill */}
             <Link to="/dashboard/admin/settings" className="flex items-center gap-2.5 pl-3 border-l border-[#E5EBE5] hover:opacity-80 transition">
               <img
                 src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80"
@@ -154,4 +157,3 @@ export const AdminLayout: React.FC = () => {
     </div>
   );
 };
-

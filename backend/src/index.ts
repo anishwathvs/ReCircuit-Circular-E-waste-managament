@@ -1,3 +1,4 @@
+
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -16,12 +17,15 @@ import adminRoutes from './routes/admin.routes.js';
 import passportRoutes from './routes/passport.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
 
+// RFID Routes - ECO-TRAP Integration
+import rfidRoutes from './routes/rfid.routes.js';
+
 import fs from 'fs';
 
 // 1. Load default .env
 dotenv.config();
 
-// 2. Load .env.local if present (e.g. Neon CLI credentials or local overrides)
+// 2. Load .env.local if present
 const localEnvPath = path.join(process.cwd(), '.env.local');
 if (fs.existsSync(localEnvPath)) {
   dotenv.config({ path: localEnvPath, override: true });
@@ -33,8 +37,8 @@ const PORT = process.env.PORT || 5001;
 // 1. Security Headers via Helmet
 app.use(
   helmet({
-    crossOriginResourcePolicy: { policy: 'cross-origin' }, // allow serving uploaded media & svgs
-    contentSecurityPolicy: false, // Vite dev & local previews
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false,
   })
 );
 
@@ -46,25 +50,37 @@ const allowedOrigins = process.env.CORS_ORIGIN
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, server-to-server)
+      // Allow requests with no origin
       if (!origin) {
         return callback(null, true);
       }
 
       // In development, allow localhost origins
-      if (process.env.NODE_ENV !== 'production' && origin.startsWith('http://localhost:')) {
+      if (
+        process.env.NODE_ENV !== 'production' &&
+        origin.startsWith('http://localhost:')
+      ) {
         return callback(null, true);
       }
 
       // Match explicit allowed origins or wildcard patterns
       const isAllowed = allowedOrigins.some((allowed) => {
         if (allowed === origin) return true;
+
         if (allowed.includes('*')) {
-          const regex = new RegExp('^' + allowed.replace(/\./g, '\\.').replace(/\*/g, '.*') + '$');
+          const regex = new RegExp(
+            '^' + allowed.replace(/\./g, '\\.').replace(/\*/g, '.*') + '$'
+          );
+
           return regex.test(origin);
         }
+
         return false;
-      }) || (process.env.NODE_ENV === 'production' && origin.endsWith('.vercel.app') && origin.includes('recircuit'));
+      }) || (
+        process.env.NODE_ENV === 'production' &&
+        origin.endsWith('.vercel.app') &&
+        origin.includes('recircuit')
+      );
 
       if (isAllowed) {
         return callback(null, true);
@@ -82,22 +98,33 @@ app.use(
 
 // 3. Body parsers with payload limits
 app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.urlencoded({
+  extended: true,
+  limit: '10mb',
+}));
 
 // 4. Request Logging in Development
 if (process.env.NODE_ENV !== 'production') {
   app.use((req, res, next) => {
     const start = Date.now();
+
     res.on('finish', () => {
       const duration = Date.now() - start;
-      console.log(`[${req.method}] ${req.originalUrl} - ${res.statusCode} (${duration}ms)`);
+
+      console.log(
+        `[${req.method}] ${req.originalUrl} - ${res.statusCode} (${duration}ms)`
+      );
     });
+
     next();
   });
 }
 
 // 5. Static uploads directory
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+app.use(
+  '/uploads',
+  express.static(path.join(process.cwd(), 'uploads'))
+);
 
 // 6. Comprehensive API Health Check
 app.get('/api/health', async (req, res) => {
@@ -106,8 +133,11 @@ app.get('/api/health', async (req, res) => {
 
   try {
     const start = Date.now();
+
     await prisma.$queryRaw`SELECT 1`;
+
     dbLatencyMs = Date.now() - start;
+
   } catch (err: any) {
     dbStatus = `unhealthy: ${err.message}`;
   }
@@ -125,7 +155,7 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
-// 7. API Routes
+// 7. Existing API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/pickups', pickupRoutes);
@@ -137,15 +167,29 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/passport', passportRoutes);
 app.use('/api/notifications', notificationRoutes);
 
+// RFID API Routes - ECO-TRAP Integration
+app.use('/api/iot/rfid', rfidRoutes);
+
 // 8. Error handling middleware
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+app.use((
+  err: any,
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) => {
   console.error('Unhandled Server Error:', err);
+
   res.status(500).json({
     message: 'Internal server error occurred',
-    error: process.env.NODE_ENV === 'development' ? err.message : undefined,
+    error: process.env.NODE_ENV === 'development'
+      ? err.message
+      : undefined,
   });
 });
 
+// Start ReCircuit Backend
 app.listen(PORT, () => {
-  console.log(`🚀 ReCircuit Backend server running on http://localhost:${PORT}`);
+  console.log(
+    `🚀 ReCircuit Backend server running on http://localhost:${PORT}`
+  );
 });
