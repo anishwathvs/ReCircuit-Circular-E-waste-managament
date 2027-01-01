@@ -1,0 +1,18 @@
+Valid key, registered UID                  status 201  new events 1  match
+UID in lower case with spaces              status 201  new events 1  match
+No API key                                 status 401  new events 0  match
+Wrong API key                              status 401  new events 0  match
+Empty JSON object                          status 400  new events 0  match
+Eight characters, not hexadecimal          status 400  new events 0  match
+Six hexadecimal characters                 status 400  new events 0  match
+Unregistered 4-byte UID                    status 404  new events 0  match
+Unregistered 7-byte UID                    status 404  new events 0  match
+Malformed JSON (400 would be right)        status 500  new events 0  match
+History, no token                          status 401  new events 0  match
+History, invalid token                     status 403  new events 0  match
+History, USER role (no role check)         status 200  new events 0  match
+Spoofed scanner and location               status 201  new events 1  match
+    stored as "scannerId":"ESP32-01","location":"ECO-TRAP Station"
+60 repeated scans:      60 201
+rows, distinct ids: 63|63
+history rows: 50  newest first: true

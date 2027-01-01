@@ -1,0 +1,822 @@
+\documentclass[conference,a4paper,10pt]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx,booktabs,array,tabularx,amsmath,cite,listings,xcolor,url,microtype,stfloats}
+\usepackage[hidelinks]{hyperref}
+\usepackage{flushend}
+\graphicspath{{figures/}{evidence/}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\lstset{basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,frame=tb,rulecolor=\color{black!45},framesep=3pt,aboveskip=7pt,belowskip=5pt,breaklines=true,captionpos=t,abovecaptionskip=2pt,belowcaptionskip=6pt,showstringspaces=false,xleftmargin=2pt,xrightmargin=2pt}
+\renewcommand{\lstlistingname}{Listing}
+\makeatletter\def\lst@makecaption#1#2{{\footnotesize\centering #1.~~#2\par}\vskip 5pt\relax}\makeatother
+\renewcommand{\arraystretch}{1.12}
+\setcounter{topnumber}{3}\setcounter{totalnumber}{4}\setcounter{dbltopnumber}{2}
+\renewcommand{\topfraction}{0.9}\renewcommand{\dbltopfraction}{0.9}\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.8}\renewcommand{\dblfloatpagefraction}{0.8}
+\hyphenation{Re-Circuit Post-gre-SQL Arduino dash-board}
+\begin{document}
+\title{ECO-TRAP: An IoT-Enabled RFID-Based E-Waste Tracking and Circular Economy Management System}
+\author{\IEEEauthorblockN{Anishwath V}
+\IEEEauthorblockA{ReCircuit Project\\
+github.com/anishwathvs/ReCircuit-Circular-E-waste-managament}}
+\maketitle
+\thispagestyle{plain}\pagestyle{plain}
+
+\begin{abstract}
+The growing use of electronic devices has made electronic waste harder to collect, identify and trace. Collection points still depend largely on manual registers and disconnected spreadsheets, so the history of an individual device is easily lost between collection and processing. This paper presents ECO-TRAP, an Internet of Things (IoT) prototype that identifies electronic devices by radio-frequency identification (RFID) and records each identification in ReCircuit, a web platform for circular management of electronic waste. An ESP32 microcontroller reads the unique identifier (UID) of a tag through an MFRC522 reader and submits it over Wi-Fi in an authenticated HTTP request. A Node.js and Express backend validates the UID, finds the registered device and stores a scan event in a Neon PostgreSQL database through Prisma ORM. A React page displays the scan history to administrators. The prototype was evaluated through a recorded demonstration and through separate tests of the backend. The dashboard showed 19 stored scans of one registered tag from two sessions, three of them created during the recording. Two request cycles timed from the video took about 0.37~s and 0.33~s from transmission to the HTTP 201 response. Fourteen backend test cases confirmed the handling of valid, unauthorised, malformed and unregistered requests, and also exposed two weaknesses in access control and error reporting. The results establish functional feasibility. They do not establish read accuracy, long-term reliability or physical deposit of a device, which remain subjects for further work.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Electronic waste, Internet of Things, RFID, ESP32, MFRC522, circular economy, device traceability, PostgreSQL, smart waste management, ReCircuit.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Electronic devices support communication, education, healthcare, transport and industry. They are also replaced often, and every replacement leaves behind equipment that has to be collected and handled responsibly. Electronic waste differs from ordinary municipal waste because one discarded product can contain hazardous substances, valuable metals and components that still work~\cite{widmer2005}. Collecting it is therefore only part of the task. The people who inspect, repair, dismantle or recycle a device also need to know what it is and where it came from.
+
+The scale of the problem is well documented. The Global E-waste Monitor 2024 reports that 62~billion~kg of electronic waste was generated worldwide in 2022, an average of 7.8~kg per person, and that only 22.3\% of this mass was documented as formally collected and recycled~\cite{balde2024}. The same report projects 82~billion~kg by 2030, with the documented rate falling to 20\% if present trends continue. Fig.~\ref{fig:ewaste} shows that the gap between generation and documented recycling is widening. India alone generated about 4.1~billion~kg in 2022~\cite{balde2024}, and the E-Waste (Management) Rules, 2022 place collection and recycling duties on producers, refurbishers and recyclers~\cite{rules2022}.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_ewaste.pdf}
+\caption{Global electronic waste generated and documented as formally collected and recycled. Data from~\cite{balde2024}; the 2030 recycling value is calculated from the projected 20\% rate.}\label{fig:ewaste}\end{figure}
+
+\subsection{Background}
+A discarded laptop or phone normally passes through collection, transport, identification, inspection, classification and then refurbishment, component recovery or recycling. Each stage depends on information produced in the one before it. When a collection point writes that information in a paper register or in its own spreadsheet, entries are duplicated, spelling varies and old records are difficult to retrieve. The difficulty grows when several collection stations feed the same processing facility, because no single record follows the device.
+
+The IoT offers a way to close this gap by letting physical objects generate digital records without repeated manual entry~\cite{atzori2010}. RFID is a natural fit for the identification step. A passive tag needs no battery, can be read without line of sight and carries an identifier that a reader captures in a fraction of a second~\cite{want2006}. If the identifier is linked to a device record in a database, presenting the tag is enough to register that the device was seen at a given station at a given time.
+
+ECO-TRAP applies this idea to electronic waste. An RFID tag is associated with a device record, and a small ESP32-based scanner reports every tag presentation to a backend service. The scanner is not a stand-alone gadget: it feeds ReCircuit, an existing web platform that already manages product submission, pickup, inspection, refurbishment and resale of used electronics~\cite{recircuit}. The integration joins activity at the collection point to structured electronic records.
+
+\subsection{Organisation of the Paper}
+Section~\ref{sec:problem} states the problem, objectives and scope. Section~\ref{sec:lit} reviews related work, and Section~\ref{sec:gap} sets out the gap and contributions. Sections~\ref{sec:arch} to~\ref{sec:circuit} describe the architecture, hardware and circuit. Section~\ref{sec:method} explains the development method. Sections~\ref{sec:fw} to~\ref{sec:fe} cover the firmware, backend, database and frontend, and Section~\ref{sec:flow} brings them together as one workflow. Sections~\ref{sec:setup} and~\ref{sec:results} present the experimental setup and results. Section~\ref{sec:disc} discusses the findings and limitations, and Section~\ref{sec:conc} concludes the paper.
+
+\section{Problem Statement, Objectives and Scope}\label{sec:problem}
+\subsection{Problem Statement}
+A collection system for electronic waste needs a dependable way to identify individual devices and to keep a matching digital record. With manual recording, it is often unclear when a device was received, which station received it and what happened to it afterwards. Larger operators can buy commercial tracking systems, but a simple and inexpensive arrangement that links a physical identification event to an authenticated, persistent database record is harder to find at prototype scale. ECO-TRAP addresses this engineering problem. Fig.~\ref{fig:problem} relates each observed difficulty to the corresponding design response.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_problem.pdf}
+\caption{Problems observed in manual collection records and the corresponding ECO-TRAP design response.}\label{fig:problem}\end{figure}
+
+\subsection{Objectives}
+The primary objective is to design, implement and evaluate an RFID-based identification prototype for electronic waste that connects physical scanning with a web-based circular economy platform. The supporting objectives are to:
+\begin{enumerate}
+\item establish SPI communication between an ESP32 and an MFRC522 reader, and read the UID of compatible tags;
+\item transmit each UID over Wi-Fi to a REST endpoint protected by a scanner API key;
+\item associate UIDs with registered devices and store every accepted scan in a PostgreSQL database;
+\item give administrators access to the recorded history through the existing dashboard; and
+\item demonstrate the complete path from tag to dashboard, and report its technical limits.
+\end{enumerate}
+
+\subsection{Research Questions}
+Three questions guided the work:
+\begin{enumerate}
+\item Can a low-cost ESP32 and MFRC522 scanner transmit physical identification events to a web application under demonstration conditions?
+\item Can those events be held in a relational database so that each registered device has its own scan history?
+\item How can a digital circular economy platform take in identification at a physical collection point without changes to the logic of its existing modules?
+\end{enumerate}
+
+\subsection{Scope}
+The implemented scope covers tag registration, tag detection, wireless transmission, authenticated submission, device lookup, event storage and display. A scan event shows that a tag with a known UID was presented to the scanner. It does not show that the device itself was placed in a container, weighed, inspected, dismantled or recycled. This distinction is kept throughout the paper.
+
+\section{Literature Review}\label{sec:lit}
+Related work falls into four groups: circular economy and policy studies, container-level monitoring, device-level identification, and low-cost IoT systems built on similar hardware.
+
+\subsection{Electronic Waste and the Circular Economy}
+Widmer et al.~\cite{widmer2005} gave an early global overview of electronic waste, covering extended producer responsibility, transboundary movement and the role of the informal sector. The Global E-waste Monitor series has since supplied the quantitative baseline used by most later studies~\cite{balde2024}. Geissdoerfer et al.~\cite{geissdoerfer2017} compared the circular economy with the older concept of sustainability and identified eight types of relationship between the two. Kirchherr et al.~\cite{kirchherr2017} examined 114 definitions of the circular economy and found that it is most often described as a combination of reduce, reuse and recycle, while the systemic change it requires is frequently left out. For a tracking system the implication is practical: a record that ends at collection supports recycling only, whereas a record that stays with the device can also support reuse and repair.
+
+\subsection{Container-Level Monitoring}
+Many smart waste systems instrument the container rather than its contents. Gutierrez et al.~\cite{gutierrez2015} fitted waste bins with an IoT prototype that reads and transmits fill volume, and compared the resulting collection routes with conventional sector-based collection using open data from Copenhagen. Sung et al.~\cite{sung2020} worked on small and medium-sized electronic waste in South Korea and derived an algorithm that decides, from several sensors on a collection box, when the box should be emptied. Kang et al.~\cite{kang2020} designed a household collection box for Malaysia in which level sensors report to a backend server, collectors are notified once a threshold is reached and residents use a mobile application.
+
+These systems improve the timing of collection. Their basic unit of information is the state of a container, so they do not by themselves say which devices are inside.
+
+\subsection{Recognition and Device-Level Identification}
+A second line of work identifies the items. Voskergian and Ishaq~\cite{voskergian2023} combined IoT hardware with object detection and compared three YOLO models for recognising categories of electronic waste, reporting a best mAP@50 of 72\% for YOLOv8s. Image recognition needs no tag, but it assigns an item to a class and does not distinguish between two laptops of the same model.
+
+RFID identifies the individual item. Conti and Orcioni~\cite{conti2019} described a cloud system and database structure that trace electrical and electronic equipment, including single components, with RFID tags from production to end of life, and applied it to reused components at a company. Condemi et al.~\cite{condemi2019} looked at the tags themselves as a waste stream and carried out a cost--benefit analysis of reusing them. Khan and Ahmad~\cite{khan2022} proposed tracking the operations performed on electronic devices after production through smart contracts on the Ethereum blockchain, and analysed gas cost and security. Wang and Wang~\cite{wang2019} proposed a digital twin for recovery and remanufacturing of waste equipment, with data models based on international standards.
+
+\subsection{Enabling Technology and Comparable IoT Prototypes}
+Want~\cite{want2006} explains the principles of active and passive RFID and attributes its slow uptake at the time mainly to cost. Juels~\cite{juels2006} surveys privacy and authentication problems in RFID, and Garcia et al.~\cite{garcia2008} showed that the cipher used in MIFARE Classic tags can be broken. Both results matter here because ECO-TRAP uses tags of this general class for identification. Maier et al.~\cite{maier2017} compared the ESP32 with competing modules and demonstrated it in a portable wireless oscilloscope.
+
+Two smart parking systems are close to ECO-TRAP in structure, although their application is different. Chandran et al.~\cite{chandran2019} designed an IoT parking system in which drivers reserve spaces through an Android application. Kakad et al.~\cite{kakad2025} used an ESP32 with infrared sensors and a servo-driven gate, and exchanged slot status with an Android application through Firebase. Both follow the same pattern of sensing, wireless transmission, cloud storage and a user interface, which suggests that the pattern transfers between domains.
+
+Table~\ref{tab:lit} compares the system-oriented studies with ECO-TRAP. The last column describes a difference in scope and should not be read as a defect of the cited work.
+
+\begin{table*}[!t]\centering
+\caption{Comparison of Related Systems with ECO-TRAP}\label{tab:lit}
+\footnotesize
+\begin{tabular}{L{2.9cm}L{3.5cm}L{4.9cm}L{4.9cm}}
+\toprule
+\textbf{Reference} & \textbf{Technology} & \textbf{Primary contribution} & \textbf{Scope relative to ECO-TRAP} \\
+\midrule
+Gutierrez et al. (2015)~\cite{gutierrez2015} & Fill-level sensing, IoT, graph optimisation & Collection routes based on measured bin volume & Monitors containers; contents are not identified \\
+Conti and Orcioni (2019)~\cite{conti2019} & RFID, NFC, cloud database & Tracing of equipment and components from production to end of life & Closest in aim; concentrates on life-cycle data, while ECO-TRAP concentrates on a low-cost collection-point scanner \\
+Condemi et al. (2019)~\cite{condemi2019} & RFID tags & Cost--benefit study of tag reuse within the e-waste hierarchy & Economic study; no scanning system is the subject \\
+Wang and Wang (2019)~\cite{wang2019} & Digital twin, cloud & Recovery and remanufacturing models based on standards & Industrial processing stage, after collection \\
+Kang et al. (2020)~\cite{kang2020} & Level sensors, backend server, mobile application & Household e-waste collection box with threshold alerts & Collection event per box, not per registered device \\
+Sung et al. (2020)~\cite{sung2020} & Multiple sensors on a collection box & Algorithm that signals when to collect & Collection timing; no device record \\
+Khan and Ahmad (2022)~\cite{khan2022} & IoT, Ethereum smart contracts & Tamper-evident tracking of post-production operations & Distributed ledger; ECO-TRAP uses a conventional relational database \\
+Voskergian and Ishaq (2023)~\cite{voskergian2023} & IoT, YOLO object detection & Automatic recognition of e-waste categories & Identifies the class of an item, not the individual item \\
+\midrule
+\textbf{ECO-TRAP (this work)} & ESP32, MFRC522, Express, Prisma, PostgreSQL, React & Authenticated scan events linked to registered devices inside a circular economy platform & Individual identification at one station; no weight, fill-level or deposit sensing \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Research Gap and Contributions}\label{sec:gap}
+\subsection{Research Gap}
+The reviewed systems tend to specialise. Container-level systems optimise when to collect. Recognition systems classify what is collected. Life-cycle and ledger-based systems record what happens to equipment over its life. Device-level RFID tracing of electronic equipment already exists~\cite{conti2019}, so ECO-TRAP does not claim to be the first system to apply RFID to electronic waste.
+
+The gap addressed here is narrower and concerns integration. Among the works reviewed, we did not find an openly available, reproducible example that carries one identification event from a low-cost reader, through an authenticated web interface and a relational database, into the dashboard of a working circular economy platform, and that also reports how the interface behaves when requests are wrong. The prototype is intended to supply that example.
+
+\subsection{Contributions}
+The contributions of this work are:
+\begin{enumerate}
+\item a working ESP32 and MFRC522 scanner, with documented wiring and firmware;
+\item an authenticated scan endpoint integrated into an existing Express application without altering the logic of its other modules;
+\item a two-table data model that separates device registration from repeated scan events;
+\item an administrative page that shows the latest device and up to 50 recent scans, and refreshes itself;
+\item an evaluation that combines a recorded demonstration, timing taken from video frames and 14 backend test cases, including failure paths; and
+\item an explicit account of weaknesses found in the implementation, with suggested corrections.
+\end{enumerate}
+
+\subsection{Significance}
+All of the hardware is commonly available and the software components are widely used, so a student group or a small collection centre could reproduce the work. The value of the prototype lies less in any single component than in showing where the boundaries between them should be placed, and what each boundary must check.
+
+\section{Proposed System Architecture}\label{sec:arch}
+ECO-TRAP follows a layered architecture, shown in Fig.~\ref{fig:arch}. Each layer has one responsibility and communicates with its neighbours through a defined interface.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=\textwidth]{fig_arch.pdf}
+\caption{System architecture of ECO-TRAP. Solid arrows show requests and dashed arrows show responses. Scanner requests cross the authentication boundary before they reach the RFID controller, while dashboard requests are authenticated separately with a JSON Web Token (JWT).}\label{fig:arch}\end{figure*}
+
+\subsection{Physical Identification Layer}
+The physical layer comprises the tag, the MFRC522 reader and the ESP32. The reader generates a 13.56~MHz field, detects a compatible tag that enters it and obtains the UID. The ESP32 collects the UID over the Serial Peripheral Interface (SPI).
+
+\subsection{Communication Layer}
+The ESP32 joins a 2.4~GHz Wi-Fi network as a station. For each detected tag it sends one HTTP POST request with a small JSON body and an \texttt{x-api-key} header. In the demonstrated configuration the scanner and the backend are on the same local network, and the address of the laptop is compiled into the firmware.
+
+\subsection{Application Layer}
+The Express backend receives the request. A small middleware function compares the supplied key with the value held in the server environment, and only then does the RFID controller validate the UID and look up the tag.
+
+\subsection{Data Persistence Layer}
+Prisma ORM translates the controller calls into SQL for the Neon PostgreSQL database. An accepted scan becomes one new row that is linked to the registered tag.
+
+\subsection{Presentation Layer}
+The React page requests the scan history through a second endpoint. This path does not use the scanner key. It uses the JWT that ReCircuit issues when a user signs in, so a scanner cannot read the history with its own credential and a browser never holds the scanner key.
+
+\subsection{Consequences of the Separation}
+The scanner knows nothing about devices, owners or database tables. It reports a UID and prints the reply. Device names can therefore be corrected, tables extended or the dashboard redesigned without reprogramming the hardware. Equally, the reader could be exchanged for another model provided the same JSON body is sent. Fig.~\ref{fig:deploy} shows how the layers were deployed during the demonstration.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_deploy.pdf}
+\caption{End-to-end integration as deployed for the demonstration. The backend and frontend run on one laptop, while the database is hosted in the cloud.}\label{fig:deploy}\end{figure}
+
+\section{Hardware Components and Specifications}\label{sec:hw}
+The prototype uses an ESP32 development board, an RC522 module carrying the MFRC522 chip, an RFID key fob, seven jumper wires and a USB data cable. Fig.~\ref{fig:parts} shows the actual parts, and Table~\ref{tab:hw} lists their specifications.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{photo_components.jpg}
+\caption{Components used in the prototype, photographed by the project team.}\label{fig:parts}\end{figure}
+
+\subsection{ESP32 Microcontroller}
+The ESP32 is the processing and communication centre of the scanner. It configures the SPI bus, drives the reader, converts the UID to text, maintains the Wi-Fi connection and sends the HTTP request. During firmware upload the programming tool identified the chip as an ESP32-D0WD-V3. The integrated radio supports IEEE 802.11b/g/n in the 2.4~GHz band~\cite{espressif}. A network offered only at 5~GHz is therefore invisible to the scanner, which is one of the first points to check when a connection fails.
+
+\subsection{MFRC522 RFID Reader}
+The MFRC522 is a contactless reader chip for 13.56~MHz communication with ISO/IEC~14443~A tags. It operates from a nominal 3.3~V supply, offers an SPI host interface of up to 10~Mbit/s, and has a typical operating distance of up to 50~mm, depending on antenna size and tuning~\cite{nxp2016}. The module in the prototype is marked HW-126 and RFID-RC522 and includes a printed antenna and a 27.12~MHz crystal. This crystal frequency is twice the carrier frequency.
+
+\subsection{RFID Tag}
+The tag is a passive key fob with a four-byte UID. ISO/IEC~14443-3 allows UIDs of four, seven or ten bytes~\cite{iso14443}, and the backend accepts all three lengths. Only the UID is read. The device name and type are kept in the database and not on the tag, so a lost or unreadable tag reveals nothing about the device and can be replaced by registering a new UID.
+
+\subsection{Supporting Components}
+Female jumper wires connect the two boards directly. The USB cable powers the ESP32 and, through its regulator, the reader. It also carries the firmware upload and the serial log.
+
+\begin{table*}[!t]\centering
+\caption{Hardware Components and Specifications}\label{tab:hw}
+\footnotesize
+\begin{tabular}{L{2.5cm}L{3.9cm}L{2.8cm}L{3.2cm}L{3.5cm}}
+\toprule
+\textbf{Component} & \textbf{Model} & \textbf{Supply} & \textbf{Interface} & \textbf{Function in ECO-TRAP} \\
+\midrule
+Microcontroller board & ESP32 DevKit, chip ESP32-D0WD-V3 & 5~V by USB; module 3.0--3.6~V~\cite{espressif} & SPI, UART over USB, Wi-Fi 802.11b/g/n & Reads the UID and sends scan requests \\
+RFID reader & NXP MFRC522 on RC522 module (HW-126) & 2.5--3.3~V; 3.3~V used~\cite{nxp2016} & SPI to host; 13.56~MHz to tag & Detects tags and returns the UID \\
+RFID tag & Passive 13.56~MHz key fob, 4-byte UID & Powered by reader field & ISO/IEC~14443~A & Identifies the registered device \\
+Jumper wires & Seven female connectors & -- & Direct wiring & Carry SPI, reset and power \\
+USB cable & Data-capable USB cable & 5~V from laptop & UART at 115200~baud & Power, upload and serial log \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Circuit Design and Hardware Integration}\label{sec:circuit}
+\subsection{Pin Assignment}
+SPI needs four signals: a clock, one data line in each direction and a chip select. The MFRC522 also has a reset input, which the firmware drives from a separate pin, and an interrupt output, which is not used because the firmware polls for tags. Table~\ref{tab:pins} gives the connections and Fig.~\ref{fig:wiring} shows them as a diagram.
+
+\begin{table}[!t]\centering
+\caption{Connections Between the MFRC522 and the ESP32}\label{tab:pins}
+\footnotesize
+\begin{tabular}{llll}
+\toprule
+\textbf{MFRC522 pin} & \textbf{ESP32 pin} & \textbf{Wire} & \textbf{Purpose} \\
+\midrule
+SDA (SS) & GPIO 5 & Red & Chip select \\
+SCK & GPIO 18 & Blue & SPI clock \\
+MOSI & GPIO 23 & Green & Data to reader \\
+MISO & GPIO 19 & Grey & Data to ESP32 \\
+IRQ & Not connected & -- & Unused \\
+GND & GND & Green & Ground \\
+RST & GPIO 22 & Orange & Reader reset \\
+3.3V & 3V3 & Purple & Supply \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_wiring.pdf}
+\caption{Wiring diagram. The line colours correspond to the jumper wires used in the prototype.}\label{fig:wiring}\end{figure}
+
+Two details deserve attention because they are easy to get wrong. The module labels its chip-select pin SDA, a name inherited from the I\textsuperscript{2}C mode of the chip, although it acts as SS here. In addition, GPIO~5 is the chip select and GPIO~22 is the reset. Exchanging them leaves the circuit looking complete while the reader does not answer.
+
+\subsection{SPI Communication}
+The bus is started with \texttt{SPI.begin(18, 19, 23, 5)}, whose arguments are the clock, MISO, MOSI and chip-select pins in that order. The reader object is created with chip select 5 and reset 22. Fig.~\ref{fig:hwcomm} shows the direction of each signal. The ESP32 always acts as the controller. It selects the reader by pulling SS low, writes a register address and command on MOSI, and receives data on MISO.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_hwcomm.pdf}
+\caption{Hardware communication architecture, showing the SPI signals between the two boards and the two wireless links.}\label{fig:hwcomm}\end{figure}
+
+\subsection{Power Considerations}
+The reader is powered only from the 3V3 pin of the ESP32 board. Its supply must not be taken from the 5~V pin, because this exceeds the rated range of the MFRC522. Wires were changed only with the USB cable disconnected, and every connection was compared with Table~\ref{tab:pins} before power was applied.
+
+\subsection{Hardware Validation}
+When it starts, the firmware prints the version register of the reader. In the first test the register returned \texttt{0x00}, a value the library reports as a probable communication failure~\cite{mfrc522lib}. After the jumper connections had been checked and reseated, the same check returned \texttt{0x82} and the reader detected the tag. Fig.~\ref{fig:wired} shows the completed assembly with the power indicators of both boards lit.
+
+The value \texttt{0x82} needs a careful reading. The library recognises \texttt{0x91} and \texttt{0x92} as versions 1.0 and 2.0 of the chip and \texttt{0x88} as a clone, and it prints any other value as unknown~\cite{mfrc522lib}. The module may therefore carry a compatible chip instead of an original NXP part. The reading proves that SPI communication works, and successful UID reads prove that the radio section works. Neither says anything about read range or durability.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{P4_complete_wiring.jpg}
+\caption{Completed hardware assembly: ESP32 board (left), RC522 reader (centre) and RFID key fob (right). The red indicators show that both boards are powered.}\label{fig:wired}\end{figure}
+
+\section{Research Methodology}\label{sec:method}
+The work followed an iterative prototyping method. The system was built in the order in which data flows through it, and each stage had to pass a simple check before the next one was attempted. Fig.~\ref{fig:method} shows the stages together with the feedback loops that were used when a check failed.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=0.94\columnwidth]{fig_method.pdf}
+\caption{Iterative development method with a verification step and a corrective loop at each stage.}\label{fig:method}\end{figure}
+
+\subsection{Requirements and Component Selection}
+The requirements came from the existing platform: identify a device without typing, record the time and place, and make the record visible to administrators. The ESP32 was chosen because it combines sufficient processing with built-in Wi-Fi, and the MFRC522 because it is inexpensive, well documented and supported by a mature Arduino library.
+
+\subsection{Hardware and Firmware Stages}
+The circuit was assembled and tested on its own first. A minimal program printed the reader version and the UID of any tag presented. Only when the UID \texttt{408C9153} appeared consistently in the Serial Monitor were Wi-Fi and HTTP added. This ordering kept the early wiring fault separate from later network faults.
+
+\subsection{Backend, Database and Frontend Stages}
+Two models were added to the Prisma schema, followed by a route file and a controller for RFID requests. They were mounted in the existing application under a new path, so that the only edits to existing files were registration lines and client additions. The administrative page was added last, when real scan events were already available to display.
+
+\subsection{Verification}
+Verification had two parts. The first was a physical demonstration with the real scanner, network and cloud database, which was recorded on video. The second was a set of backend tests that sent controlled requests to the same source code connected to a separate local PostgreSQL database. The second part was necessary because a physical demonstration with a registered tag exercises only the successful path. Wiring, set-up steps and troubleshooting notes were kept in the project repository to support reproduction~\cite{recircuit}.
+
+\section{Embedded Firmware and RFID Algorithm}\label{sec:fw}
+The firmware is an Arduino C++ program of about 140 lines in its repository version. It uses the SPI, MFRC522, WiFi and HTTPClient libraries. Its control flow is shown in Fig.~\ref{fig:fw}.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_firmware.pdf}
+\caption{Firmware execution flow, including the tag-detection, connectivity and response branches.}\label{fig:fw}\end{figure}
+
+\subsection{Initialisation}
+The \texttt{setup()} function opens the serial port at 115200~baud, starts the SPI bus, initialises the reader and prints its version. It then joins the configured Wi-Fi network. The connection loop checks the status every 500~ms and gives up after 30~s, so a missing network does not block the program permanently. On success the assigned IP address is printed. Listing~\ref{lst:init} shows the essential lines.
+
+\begin{lstlisting}[caption={Reader and bus initialisation (excerpt).},label={lst:init}]
+#define SS_PIN 5
+#define RST_PIN 22
+MFRC522 rfid(SS_PIN, RST_PIN);
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  SPI.begin(18, 19, 23, 5);
+  rfid.PCD_Init();
+  rfid.PCD_DumpVersionToSerial();
+  connectWiFi();
+  Serial.println("Ready! Scan your RFID tag.");
+}
+\end{lstlisting}
+
+\subsection{Tag Detection and UID Conversion}
+The main loop asks the reader for a new tag and, if none is present, waits 50~ms and tries again. When a tag is found, its UID bytes are converted to text. Arduino prints the byte \texttt{0x0A} as \texttt{A}, which would shorten the string and make two different UIDs ambiguous. Listing~\ref{lst:uid} therefore adds a leading zero to every byte below \texttt{0x10}. A four-byte UID always produces eight characters, which is also the length the backend expects.
+
+\begin{lstlisting}[caption={UID conversion with leading zeros preserved.},label={lst:uid}]
+String uid = "";
+for (byte i = 0; i < rfid.uid.size; i++) {
+  if (rfid.uid.uidByte[i] < 0x10) {
+    uid += "0";
+  }
+  uid += String(rfid.uid.uidByte[i], HEX);
+}
+uid.toUpperCase();
+
+rfid.PICC_HaltA();
+rfid.PCD_StopCrypto1();
+sendScan(uid);
+delay(1500);
+\end{lstlisting}
+
+The tag is halted \emph{before} the network request is made. A halted tag does not answer the normal presence request, so a fob resting on the antenna is not reported over and over. It must leave the field and return before it is read again. Together with the 1.5~s delay, this provides basic protection against accidental duplicates.
+
+\subsection{Request Construction and Response Handling}
+Listing~\ref{lst:http} shows the transmission step. The body contains only the UID. The key travels in a header and is stored as a constant that is replaced by a placeholder in the public repository. If Wi-Fi has dropped, the firmware attempts to reconnect once, and if this fails it prints a message and abandons the scan. There is no queue, so a tag presented while the network is down is lost unless it is presented again.
+
+\begin{lstlisting}[caption={HTTP request and response handling (excerpt).},label={lst:http}]
+http.setTimeout(15000);
+http.addHeader("Content-Type", "application/json");
+http.addHeader("x-api-key", apiKey);   // redacted
+
+String jsonData = "{\"uid\":\"" + uid + "\"}";
+int responseCode = http.POST(jsonData);
+
+Serial.print("HTTP Response Code: ");
+Serial.println(responseCode);
+if (responseCode == 201) {
+  Serial.println("SUCCESS!");
+} else {
+  Serial.println("Scan submission failed!");
+}
+http.end();
+\end{lstlisting}
+
+\subsection{Timing of the Scan Cycle}
+The minimum time between two accepted scans is set by the network round trip and the programmed delay:
+\begin{equation}
+T_{\mathrm{cycle}} \geq T_{\mathrm{req}} + T_{\mathrm{delay}}, \qquad T_{\mathrm{delay}} = 1.5~\mathrm{s}.
+\label{eq:cycle}
+\end{equation}
+Here $T_{\mathrm{req}}$ is the time from sending the request to receiving the response. Section~\ref{sec:results} gives measured values of $T_{\mathrm{req}}$ and the resulting upper limit on throughput. The scanner works in a strictly sequential manner: while one request is pending, no other tag can be read.
+
+\subsection{Summary of the Algorithm}
+In compact form, the firmware executes the steps in Listing~\ref{lst:alg}. The order matches the source code.
+
+\begin{lstlisting}[caption={Firmware algorithm.},label={lst:alg}]
+INPUT : RFID tag in reader field
+OUTPUT: stored scan event or diagnostic message
+
+initialise serial port, SPI bus and reader
+connect to Wi-Fi (give up after 30 s)
+loop forever
+  if no new readable tag: wait 50 ms, continue
+  uid <- UID bytes as upper-case hex, zero padded
+  halt tag and stop encryption
+  if Wi-Fi is down: try to reconnect once
+  if Wi-Fi is still down: report, skip sending
+  else
+    POST {"uid": uid} with API key
+    if status = 201: report success
+    else: report status and failure
+  wait 1.5 s
+\end{lstlisting}
+
+\section{Backend Architecture and API Implementation}\label{sec:be}
+The backend is a TypeScript application on Node.js and Express. RFID functions are kept in one route file and one controller, and are mounted under \texttt{/api/iot/rfid}. Two endpoints result: \texttt{POST /api/iot/rfid/scan} for scanners and \texttt{GET /api/iot/rfid/scans} for the dashboard. Fig.~\ref{fig:seq} traces a scan request through the components.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=\textwidth]{fig_sequence.pdf}
+\caption{Sequence of a scan request. Each dashed arrow that returns to the scanner is a possible end of the exchange; only the 201 branch leaves a new row in the database.}\label{fig:seq}\end{figure*}
+
+\subsection{Scanner Authentication}
+A short middleware function protects the scan route. It reads \texttt{RFID\_API\_KEY} from the environment and compares it with the \texttt{x-api-key} header. The request is refused with status 401 if the header is missing, if the value differs, or if the server itself has no key configured. The last condition is important because it means that a forgotten setting closes the endpoint instead of opening it.
+
+This is prototype-level authentication. One key is shared by every scanner, it does not expire, and it is sent in clear text over local HTTP. It shows that the sender knows a secret and says nothing about which scanner sent the request.
+
+\subsection{UID Validation and Device Lookup}
+The controller converts the received value to a string, removes surrounding spaces and changes it to upper case. Listing~\ref{lst:ctl} shows the test that follows. The pattern accepts exactly 8, 14 or 20 hexadecimal characters, which correspond to UIDs of 4, 7 and 10 bytes. Validation takes place before any database access, so malformed input costs nothing beyond the check itself. The UID is then used to search the \texttt{RfidTag} table, and an unknown UID gives status 404.
+
+\begin{lstlisting}[float=!b,caption={RFID controller logic (condensed).},label={lst:ctl}]
+const uid = String(req.body.uid || '')
+  .trim().toUpperCase();
+
+if (!/^(?:[0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$/
+    .test(uid)) {
+  return res.status(400).json({
+    message: 'Valid RFID UID is required' });
+}
+const tag = await prisma.rfidTag
+  .findUnique({ where: { uid } });
+if (!tag) {
+  return res.status(404).json({
+    message: 'RFID tag not registered', uid });
+}
+const scan = await prisma.rfidScanEvent.create({
+  data: { tagId: tag.id,
+          scannerId: 'ESP32-01',
+          location: 'ECO-TRAP Station' },
+  include: { tag: true } });
+return res.status(201).json({
+  success: true,
+  message: 'RFID scan recorded successfully', scan });
+\end{lstlisting}
+
+\subsection{Scan Event Creation}
+For a registered tag the controller inserts a scan event and returns it with the device details. Listing~\ref{lst:ctl} also shows a limitation that is not obvious from the dashboard: the scanner identifier \texttt{ESP32-01} and the location \texttt{ECO-TRAP Station} are constants in the server code. They are not sent by the ESP32. This is adequate for one station, but a second scanner would be recorded under the same name. The time stamp is assigned by the database layer when the row is created, so the scanner needs no clock.
+
+\subsection{Response Codes}
+The status codes follow standard HTTP semantics~\cite{rfc9110} and are listed in Table~\ref{tab:codes}. Each was checked against the source code and then produced in the tests of Section~\ref{sec:results}.
+
+\begin{table}[!t]\centering
+\caption{Response Codes of the Scan Endpoint}\label{tab:codes}
+\footnotesize
+\begin{tabular}{lL{2.55cm}L{3.9cm}}
+\toprule
+\textbf{Code} & \textbf{Message} & \textbf{Condition} \\
+\midrule
+201 & RFID scan recorded successfully & Key valid, UID valid and tag registered \\
+400 & Valid RFID UID is required & UID missing, wrong length or not hexadecimal \\
+401 & Unauthorized RFID scanner & Key missing or wrong, or no key set on the server \\
+404 & RFID tag not registered & Valid UID that is not in \texttt{RfidTag} \\
+500 & Failed to record RFID scan & Exception during a database operation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Scan History Endpoint}
+The history endpoint returns the latest 50 events with their tags, newest first. It requires a valid JWT, and an absent token gives 401 while an invalid one gives 403. The route checks that the user is signed in but does not check the role. Other administrative routes in ReCircuit apply an additional role check, and the history route should do the same.
+
+\section{Database Design and Persistence}\label{sec:db}
+ReCircuit stores its data in Neon PostgreSQL, a managed cloud database, and describes the schema in Prisma. The RFID extension adds two models, \texttt{RfidTag} and \texttt{RfidScanEvent}. Fig.~\ref{fig:er} shows their relationship and Table~\ref{tab:db} lists the attributes.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_er.pdf}
+\caption{Entity--relationship diagram of the RFID data model. One registered tag may have zero or more scan events.}\label{fig:er}\end{figure}
+
+\begin{table*}[!t]\centering
+\caption{Attributes of the RFID Data Model, with Values from the Demonstration}\label{tab:db}
+\footnotesize
+\begin{tabular}{L{2.4cm}L{2.1cm}L{1.9cm}L{4.4cm}L{5.0cm}}
+\toprule
+\textbf{Model} & \textbf{Attribute} & \textbf{Type} & \textbf{Constraint or default} & \textbf{Demonstrated value} \\
+\midrule
+RfidTag & id & String & Primary key, generated UUID & Generated (shortened in this paper) \\
+ & uid & String & Unique & 408C9153 \\
+ & deviceName & String & Required & Demo Laptop \\
+ & deviceType & String & Default ``Laptop'' & Laptop \\
+ & createdAt & DateTime & Default: current time & Set at registration \\
+\midrule
+RfidScanEvent & id & String & Primary key, generated UUID & ef283c08\ldots{} (last scan in the video) \\
+ & tagId & String & Foreign key to RfidTag.id, indexed & Same value for all demonstrated scans \\
+ & scannerId & String & Default ``ESP32-01'' & ESP32-01 \\
+ & location & String & Default ``ECO-TRAP Station'' & ECO-TRAP Station \\
+ & scannedAt & DateTime & Default: current time, indexed & 31 Dec 2026, 12:43:54 am IST \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Registered Tags}
+\texttt{RfidTag} holds information that rarely changes: the UID, the device name, the device type and the registration time. The UID is declared unique, so the database itself refuses a second registration of the same tag even if an application error allows the attempt. In the present version tags are registered directly in the database with the Prisma Studio tool. There is no registration form in the web interface.
+
+\subsection{Scan Events}
+\texttt{RfidScanEvent} holds the history. Each row refers to one tag and records the scanner, the location and the time. Rows are only added; no route in the RFID module updates or deletes them. Listing~\ref{lst:schema} gives the schema as it appears in the project.
+
+\begin{lstlisting}[float=!b,caption={RFID models in the Prisma schema.},label={lst:schema}]
+model RfidTag {
+  id         String   @id @default(uuid())
+  uid        String   @unique
+  deviceName String
+  deviceType String   @default("Laptop")
+  createdAt  DateTime @default(now())
+  scans      RfidScanEvent[]
+}
+model RfidScanEvent {
+  id        String   @id @default(uuid())
+  tagId     String
+  tag       RfidTag  @relation(fields: [tagId],
+                               references: [id])
+  scannerId String   @default("ESP32-01")
+  location  String   @default("ECO-TRAP Station")
+  scannedAt DateTime @default(now())
+  @@index([tagId])
+  @@index([scannedAt])
+}
+\end{lstlisting}
+
+\subsection{Relationship and Integrity}
+The one-to-many relation~\cite{prisma} keeps stable device data apart from repeated events. If the device name were copied into every event, a later correction would leave the history inconsistent. With the present design the correction is made once and appears in every displayed scan. The foreign key also guarantees that no event can exist without a registered tag.
+
+Indexes on \texttt{tagId} and \texttt{scannedAt} support the two natural queries, namely the history of one device and the most recent events overall. No benchmark was carried out with and without the indexes, so no performance gain is claimed.
+
+\subsection{Position in the Wider Schema}
+The full ReCircuit schema contains 21 models, including \texttt{Product}, \texttt{PickupRequest}, \texttt{Inspection}, \texttt{Refurbishment} and \texttt{ProductHistory}. At present \texttt{RfidTag} has no foreign key to \texttt{Product}. A scan is therefore linked to a device name and type, but not automatically to the submission, inspection or digital passport of the same device. Adding this link is the most useful next step for the data model, because it would turn a scan into an entry in the life history of a product.
+
+\section{ReCircuit Platform and Frontend Integration}\label{sec:fe}
+\subsection{The Existing Platform}
+ReCircuit is a web platform for the circular management of used electronics. Members of the public submit devices, agents collect and inspect them, administrators approve valuation and refurbishment, and retailers buy refurbished items. The repository contains modules for product submission, pickup, inspection, valuation, refurbishment, marketplace, notifications and digital product passports~\cite{recircuit}. A passport is a public page, reached through a QR code, that shows the recorded history of a product. These functions existed before ECO-TRAP and are not contributions of this paper. Fig.~\ref{fig:platform} shows the landing page and the administrative dashboard.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=\textwidth]{screen_platform.jpg}
+\caption{ReCircuit platform: (a) landing page, from the project repository; (b) administrative dashboard, from the demonstration video after perspective correction. The totals shown on these pages are sample data of the platform and are not results of this study.}\label{fig:platform}\end{figure*}
+
+\subsection{The ECO-TRAP Page}
+The integration adds one page to the administrative area, one entry to the side menu and one function to the client API. The page has three parts. The top row shows the number of recent records, the number of distinct devices among them and the state of the connection. The middle section shows the latest detected device with its UID, scanner, location and time. The lower section is a table of the scan history with the columns device, RFID UID, scanner, location, scan time and status. Times are converted to Indian Standard Time in the browser, while the API itself returns Coordinated Universal Time.
+
+\subsection{Refresh Behaviour}
+The page does not need to be reloaded. After each completed request it waits $T_{\mathrm{poll}} = 3$~s and asks again. If an event is stored just after one request has read the database, it must wait for the next request. With $T_{\mathrm{fetch}}$ as the duration of one history request, the delay before the event becomes visible is bounded by
+\begin{equation}
+T_{\mathrm{visible}} \leq T_{\mathrm{poll}} + 2\,T_{\mathrm{fetch}}.
+\label{eq:visible}
+\end{equation}
+For a station handled by one operator this is sufficient. If a request fails, the page shows an error, keeps the last known records on screen with a warning that they may be outdated, and continues to retry. An operator can therefore distinguish ``no new scans'' from ``no connection''.
+
+\subsection{Access Control}
+The page sits inside the protected administrative area, and users must sign in to reach it. As noted in Section~\ref{sec:be}, the underlying endpoint accepts any valid user token. Hiding a page in the client does not protect its data, so the restriction to administrators is at present a feature of the interface and not of the API.
+
+\subsection{Significance of the Integration}
+Without this step the result of a scan would exist only in the Serial Monitor of the computer connected to the scanner. With it, an identification made at the table becomes part of a shared record that an administrator can consult from another machine, next to the pickups and inspections already managed by the platform.
+
+\section{Complete System Workflow}\label{sec:flow}
+Fig.~\ref{fig:flow} combines the parts described so far. The process has three phases: registration, scanning and viewing.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=\textwidth]{fig_workflow.pdf}
+\caption{Complete operational workflow from tag registration to display, arranged by the component responsible for each step.}\label{fig:flow}\end{figure*}
+
+\subsection{Registration}
+The UID of a new tag is first read from the Serial Monitor. An administrator then creates an \texttt{RfidTag} record with the UID, device name and device type, and the tag is attached to the device. This is done once for each device.
+
+\subsection{Scanning}
+The scanner is powered and joins the Wi-Fi network. When the tag is presented, the ESP32 reads and normalises the UID and sends the authenticated request. The backend verifies the key, validates the UID, finds the tag and inserts the event. The response returns to the scanner, which prints it for the operator.
+
+\subsection{Viewing}
+Independently of the scanner, the dashboard polls the history endpoint. The new event appears at the top of the table and replaces the previous entry in the latest-device panel. The scanning and viewing phases share only the database. A scan is stored whether or not anyone has the dashboard open.
+
+\subsection{Registered and Unregistered Tags}
+Fig.~\ref{fig:dec} isolates the decisions taken by the backend. The tests are ordered from the cheapest to the most expensive: a string comparison, a pattern match and then a database query. An unauthorised sender is rejected at the first step and learns nothing about which UIDs are registered. An authorised scanner that presents an unknown tag receives the UID in the error message, and the operator can use it to register the tag.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=0.94\columnwidth]{fig_decision.pdf}
+\caption{Decision process for registered and unregistered tags in the backend.}\label{fig:dec}\end{figure}
+
+\subsection{Error Conditions}
+The implementation handles loss of Wi-Fi, an unreachable server, a wrong key, an invalid or unknown UID and a database failure. In each of these cases the operator sees a message or status code in the serial log, and no scan event is created. What the scanner lacks is a local indicator. An operator without a computer attached cannot tell a stored scan from a failed one, and a buzzer or a two-colour LED would solve this at very low cost.
+
+\section{Prototype Implementation and Experimental Setup}\label{sec:setup}
+\subsection{Physical Configuration}
+The prototype was assembled on a table next to the development laptop. The ESP32 was connected by USB for power and serial output, and to the reader by seven jumper wires. The laptop ran the Arduino IDE, the backend on port 5001, the frontend on port 5173 and a web browser. The scanner reached the backend over Wi-Fi through the private IPv4 address of the laptop, and the backend reached the Neon database over the Internet. Fig.~\ref{fig:scan} shows the tag being brought to the reader during the recorded demonstration.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.96\textwidth]{photo_scan.jpg}
+\caption{Physical scan during the recorded demonstration. The key fob was held by hand directly over the antenna of the RC522 module.}\label{fig:scan}\end{figure*}
+
+\subsection{Software Environment}
+Table~\ref{tab:sw} lists the software. Library versions were taken from the lock files of the repository, which fix the exact version that is installed.
+
+\begin{table}[!t]\centering
+\caption{Software Environment}\label{tab:sw}
+\footnotesize
+\begin{tabular}{L{2.9cm}L{4.9cm}}
+\toprule
+\textbf{Item} & \textbf{Version or setting} \\
+\midrule
+Operating system & Windows (development laptop) \\
+Firmware tools & Arduino IDE; board ``ESP32 Dev Module''; 115200~baud \\
+Firmware libraries & SPI, MFRC522, WiFi, HTTPClient \\
+Backend & Express 4.22.3, TypeScript 5.9.3, run with tsx 4.23.15 \\
+Data access & Prisma and Prisma Client 6.19.3 \\
+Database & Neon PostgreSQL (cloud) \\
+Frontend & React 18.3.1, Vite 6.4.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Problems Encountered During Integration}
+Three problems arose during integration. They are reported because they are likely to recur for anyone who repeats the work.
+
+The first was the \texttt{0x00} version reading described in Section~\ref{sec:circuit}. It was resolved by checking and reseating the jumper wires. Loose connectors are the main weakness of this form of assembly.
+
+The second was Wi-Fi. The scanner at first failed to join the network, and the credentials and the frequency band had to be checked, since the ESP32 works only at 2.4~GHz. Printing the assigned IP address after connection proved to be the quickest confirmation.
+
+The third was addressing. \texttt{localhost} on the laptop is not reachable from the ESP32, so the firmware must contain the address of the laptop on the local network. That address can change when the laptop reconnects to the router, after which scans fail although nothing in the code has changed. A fixed address or a deployed backend avoids the problem.
+
+\subsection{Demonstration Procedure}
+The demonstration was recorded in one video of 85~s on 31~December 2026. The steps were as follows:
+\begin{enumerate}
+\item the landing page, the administrative dashboard and the ECO-TRAP page were opened, and the number of existing records was noted;
+\item the hardware was shown from several angles with power on;
+\item the registered tag was presented to the reader three times;
+\item the Serial Monitor was filmed while the requests were processed; and
+\item the ECO-TRAP page was shown again, and the new records were compared with the old ones.
+\end{enumerate}
+
+\subsection{Backend Test Procedure}
+The backend at repository commit 1ae4d95 was installed from its lock file and connected to an empty local PostgreSQL~16 database created from the project schema. The RFID source files were not modified. One tag with the demonstration UID was registered. Requests were then sent with \texttt{curl}, and the number of rows in \texttt{RfidScanEvent} was counted before and after each one. These tests examine the software only. They involve neither the ESP32, the reader, the Wi-Fi link nor the cloud database.
+
+\subsection{Timing from Video}
+The video has a fixed rate of 30 frames per second, and for two of the three scans the Serial Monitor is visible while the request is in progress. The firmware prints the JSON body immediately before calling \texttt{http.POST()} and prints the status code immediately after the call returns. Counting frames between the first appearance of these two lines therefore estimates $T_{\mathrm{req}}$. With an uncertainty of one frame at each end, the resolution is about $\pm 0.07$~s. Any delay of the Serial Monitor in drawing new lines is included.
+
+\section{Experimental Results and Functional Validation}\label{sec:results}
+\subsection{Tag Detection and Transmission}
+The reader returned the UID \texttt{408C9153} in every scan that is visible in the recording. Each was followed by status 201 and a JSON reply containing the message ``RFID scan recorded successfully''. Fig.~\ref{fig:serial} shows the serial output after the third scan. The same form of reply was obtained in the first session on 29~December. Its content, with generated identifiers removed, is given in Listing~\ref{lst:json}.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.96\textwidth]{V6_serial_monitor_http201_t61s.jpg}
+\caption{Arduino Serial Monitor after the third demonstration scan, showing the transmitted UID, HTTP response code 201 and the stored event (video frame at 61~s, cropped to exclude credentials).}\label{fig:serial}\end{figure*}
+
+\begin{lstlisting}[caption={Server reply of 29 December (identifiers removed).},label={lst:json}]
+HTTP Response Code: 201
+{
+  "success": true,
+  "message": "RFID scan recorded successfully",
+  "scan": {
+    "scannerId": "ESP32-01",
+    "location": "ECO-TRAP Station",
+    "scannedAt": "2026-12-29T06:19:41.842Z",
+    "tag": {
+      "uid": "408C9153",
+      "deviceName": "Demo Laptop",
+      "deviceType": "Laptop"
+    }
+  }
+}
+\end{lstlisting}
+
+\subsection{Persistence and Display}
+Before the three scans the ECO-TRAP page reported 16 recent records, and the newest was dated 12:40:01~am. Afterwards it reported 19, the newest dated 12:43:54~am, as Fig.~\ref{fig:dash} shows. The three additional rows in the history (Fig.~\ref{fig:hist}) carry the times 12:43:46, 12:43:51 and 12:43:54~am. The three replies in the Serial Monitor contained three different event identifiers and the same tag identifier. The count, the time stamps and the identifiers agree, so each physical presentation produced exactly one stored and displayed event.
+
+The reply in Listing~\ref{lst:json} provides a further check. Its time of 06:19:41~UTC equals 11:49:41~am IST, and the history contains a row with exactly that time two days later. The record therefore survived between sessions.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.98\textwidth]{screen_before_after.jpg}
+\caption{ECO-TRAP page (a) before and (b) after the three demonstration scans. The record count rises from 16 to 19 and the last scan time changes from 12:40:01~am to 12:43:54~am (video frames at 13~s and 71~s, perspective corrected).}\label{fig:dash}\end{figure*}
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.94\textwidth]{V4_scan_history_after_t77s.jpg}
+\caption{RFID scan history after the demonstration. The first three rows are the scans made during the recording (video frame at 77~s, perspective corrected).}\label{fig:hist}\end{figure*}
+
+\subsection{Analysis of the Stored Scan History}
+The history visible in the video contains all 19 events recorded up to that time, which are listed in Table~\ref{tab:events}. Five belong to a session of about 12~minutes on 29~December and fourteen to a session of about 21~minutes on 31~December. The intervals range from 3~s to 544~s. Intervals below 20~s occur eight times and correspond to deliberate repeated presentations of the tag. All of them were stored as separate events, as the design intends, which also means that the backend does not suppress rapid repetition.
+
+The table contains successful scans only. An attempt that failed at the reader or on the network leaves no trace in the database, so a success rate cannot be calculated from these data.
+
+\begin{table}[!t]\centering
+\caption{All Scan Events Shown by the Dashboard (IST)}\label{tab:events}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}\begin{tabular}{rlr@{\hskip 1.4em}rlr}
+\toprule
+\textbf{No.} & \textbf{Time} & \textbf{Gap (s)} & \textbf{No.} & \textbf{Time} & \textbf{Gap (s)} \\
+\midrule
+1 & 29 Dec 11:40:37 & -- & 11 & 31 Dec 00:30:09 & 81 \\
+2 & 29 Dec 11:49:41 & 544 & 12 & 31 Dec 00:32:01 & 112 \\
+3 & 29 Dec 11:49:50 & 9 & 13 & 31 Dec 00:34:31 & 150 \\
+4 & 29 Dec 11:52:21 & 151 & 14 & 31 Dec 00:34:39 & 8 \\
+5 & 29 Dec 11:52:26 & 5 & 15 & 31 Dec 00:39:44 & 305 \\
+6 & 31 Dec 00:22:58 & -- & 16 & 31 Dec 00:40:01 & 17 \\
+7 & 31 Dec 00:23:15 & 17 & 17 & 31 Dec 00:43:46 & 225 \\
+8 & 31 Dec 00:26:47 & 212 & 18 & 31 Dec 00:43:51 & 5 \\
+9 & 31 Dec 00:28:41 & 114 & 19 & 31 Dec 00:43:54 & 3 \\
+10 & 31 Dec 00:28:48 & 7 & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Request Time}
+Two complete request cycles could be timed. In the second demonstration scan, the status line appeared 11 frames after the JSON body, which gives $T_{\mathrm{req}} \approx 0.37$~s. In the third it appeared after 10 frames, which gives $T_{\mathrm{req}} \approx 0.33$~s. Each value covers the Wi-Fi link, request processing, one lookup and one insertion in the cloud database, and the return of the reply. Fig.~\ref{fig:time} places these times next to the programmed delay.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_timing.pdf}
+\caption{Two scan cycles measured from the video. The programmed delay, not the network request, dominates the cycle. Cycles A and B are the second and third demonstration scans.}\label{fig:time}\end{figure}
+
+With $T_{\mathrm{req}} \approx 0.35$~s, (\ref{eq:cycle}) gives a minimum cycle of about 1.85~s, or at most 32 scans per minute. The two cycles started 76 frames, or 2.53~s, apart. This is consistent with the 3~s difference between their stored times, which are displayed in whole seconds. The remaining time was taken up by moving the tag away and back.
+
+Two measurements are enough to show the order of magnitude. They are not enough to state a mean, a spread or a worst case. The value must also not be confused with the database latency reported by the health endpoint, which measures a single trivial query.
+
+\subsection{Backend Functional Tests}
+Table~\ref{tab:bench} gives the results of the software tests. Thirteen of the 14 cases behaved as intended. The endpoint stored an event only when the key was correct, the UID was well formed and the tag was registered. Sending the UID in lower case with surrounding spaces was accepted, which confirms the normalisation step. In a further run, 60 consecutive valid requests produced 60 events with 60 distinct identifiers, and the history endpoint then returned exactly the latest 50 in descending order of time.
+
+\begin{table*}[!t]\centering
+\caption{Backend Functional Tests Against a Local PostgreSQL Database}\label{tab:bench}
+\footnotesize
+\begin{tabular}{clL{5.9cm}ccL{4.9cm}}
+\toprule
+\textbf{No.} & \textbf{Endpoint} & \textbf{Request} & \textbf{Status} & \textbf{New events} & \textbf{Assessment} \\
+\midrule
+1 & POST /scan & Valid key, registered UID & 201 & 1 & As intended \\
+2 & POST /scan & Registered UID in lower case with spaces & 201 & 1 & As intended; input normalised \\
+3 & POST /scan & No API key & 401 & 0 & As intended \\
+4 & POST /scan & Wrong API key & 401 & 0 & As intended \\
+5 & POST /scan & Server started without a configured key & 401 & 0 & As intended; fails closed \\
+6 & POST /scan & Empty JSON object & 400 & 0 & As intended \\
+7 & POST /scan & Eight characters, not hexadecimal & 400 & 0 & As intended \\
+8 & POST /scan & Six hexadecimal characters & 400 & 0 & As intended \\
+9 & POST /scan & Unregistered 4-byte UID & 404 & 0 & As intended \\
+10 & POST /scan & Unregistered 7-byte UID & 404 & 0 & As intended \\
+11 & POST /scan & Database stopped & 500 & 0 & As intended; generic message returned \\
+12 & POST /scan & Malformed JSON body & 500 & 0 & Rejected, but 400 would be correct \\
+13 & GET /scans & No token & 401 & -- & As intended \\
+14 & GET /scans & Invalid token & 403 & -- & As intended \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Three observations came out of this work that the demonstration alone would not have revealed:
+\begin{itemize}
+\item \emph{Malformed JSON gives 500.} The body parser raises an error that the general error handler reports as a server fault. The request is rejected safely, but the code points the operator to the wrong side of the connection.
+\item \emph{Any signed-in user can read the history.} A valid token with the ordinary \texttt{USER} role received status 200 and the full list. This confirms the finding from code inspection in Section~\ref{sec:be}.
+\item \emph{Station data in the request are ignored.} A request that named a different scanner and location was stored as \texttt{ESP32-01} at \texttt{ECO-TRAP Station}, because these values are fixed in the controller.
+\end{itemize}
+
+\subsection{Summary of Validation}
+Table~\ref{tab:summary} brings the evidence together and separates what was shown with the physical system from what was shown by software tests. The invalid-key and unregistered-tag cases were not attempted with the physical scanner.
+
+\begin{table*}[!t]\centering
+\caption{Summary of Functional Validation}\label{tab:summary}
+\footnotesize
+\begin{tabular}{L{3.5cm}L{4.1cm}L{5.2cm}L{3.5cm}}
+\toprule
+\textbf{Test} & \textbf{Expected result} & \textbf{Observed result} & \textbf{Evidence} \\
+\midrule
+Reader initialisation & Reader answers on SPI & Version \texttt{0x82} after an initial \texttt{0x00} & Set-up log \\
+Tag detection & UID retrieved & 408C9153 in all recorded scans & Video, Fig.~\ref{fig:serial} \\
+Wi-Fi connection & ESP32 joins network & Requests reached the backend & Video, Fig.~\ref{fig:serial} \\
+Registered tag & HTTP 201 & 201 in all three recorded scans & Video, Fig.~\ref{fig:serial} \\
+Persistence & One new event per scan & Count rose from 16 to 19 & Video, Figs.~\ref{fig:dash} and~\ref{fig:hist} \\
+Dashboard display & Matching rows appear & Three new rows with matching times & Video, Fig.~\ref{fig:hist} \\
+Repeated presentation & Separate events & Separate events at gaps down to 3~s & Table~\ref{tab:events} \\
+Invalid API key & Request rejected & 401, nothing stored & Software test only \\
+Unregistered tag & Request rejected & 404, nothing stored & Software test only \\
+Database failure & Error reported & 500, nothing stored & Software test only \\
+Read range, metal, accuracy & -- & Not measured & Future work \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Limits of the Evaluation}
+The results show that the complete path works and that the backend rejects faulty requests. They come from one scanner, one tag, one reader module and one network. Read distance, tag orientation, behaviour near metal, operation over many hours and simultaneous scanners were not examined. A demonstration in which every visible scan succeeds is not evidence of 100\% accuracy, and no such claim is made.
+
+\section{Discussion}\label{sec:disc}
+\subsection{Answers to the Research Questions}
+The first question asked whether a low-cost scanner can transmit identification events to a web application. Under the demonstrated conditions it can, with a request time of roughly a third of a second. The programmed delay of 1.5~s takes up most of the cycle and could be shortened if throughput became important.
+
+The second question concerned a device-specific history in a relational database. Two tables joined by a foreign key were sufficient. The records persisted between sessions two days apart, and repeated scans accumulated without altering the device record.
+
+The third question asked how an existing platform can take in collection-point identification. In this case one route file, one controller, two database models and one page were added, and existing files needed only the lines that register these parts. The cost of this independence is that scans are not yet connected to the products that the platform already manages.
+
+\subsection{Advantages}
+The prototype captures an identifier without typing, which removes one common source of error. The hardware is simple enough to be rebuilt from Table~\ref{tab:pins} alone. Scan events are time-stamped by the server, so the scanner needs no clock. The separate credentials for scanners and users limit the damage if one of them is exposed. Because device data remain in the database, the tags can be inexpensive and contain nothing confidential.
+
+\subsection{Limitations}
+\subsubsection{Identification range and environment}
+The MFRC522 works over a few centimetres at most. Many electronic devices have metal housings, and metal close to an antenna at this frequency detunes it and shortens the range. The tag was held in the hand during the tests and was not fixed to a laptop, so this effect remains to be measured.
+
+\subsubsection{Strength of the evidence}
+A scan shows that the tag was present, not that the device was. A tag can be removed from a device and scanned alone. UIDs can also be copied: some compatible tags allow the UID to be rewritten, and the documentation of the library used here states that a UID must not serve as the only identification in security-related projects~\cite{mfrc522lib}. The known weaknesses of MIFARE Classic~\cite{garcia2008} and the wider problems surveyed by Juels~\cite{juels2006} point the same way. The UID is suitable as an inventory label and unsuitable as proof of authenticity.
+
+\subsubsection{Communication security}
+The scanner uses plain HTTP, so anyone able to observe the local network can read the API key and submit false scans. The key is stored in the firmware in readable form and is shared by all scanners. The endpoint has no limit on request rate. These choices are acceptable on a private demonstration network and not in a public installation.
+
+\subsubsection{Availability}
+A scan made while Wi-Fi, the backend or the database is unavailable is lost, because the firmware has no local storage. The operator can see the failure only if a computer is attached.
+
+\subsubsection{Integration depth}
+Scanner identity and location are fixed in the server code, tags are registered with a database tool, scans are not linked to products, and the history endpoint lacks a role check. The dashboard also shows only the latest 50 events. At the maximum rate calculated above, a busy station would push older events out of view in less than two minutes, although they would remain in the database.
+
+\subsection{Recommended Corrections}
+Table~\ref{tab:fix} orders the main findings by the effort needed to correct them. The first three can be made in a few lines each and should come before any further trial.
+
+\begin{table}[!t]\centering
+\caption{Findings and Recommended Corrections}\label{tab:fix}
+\footnotesize
+\begin{tabular}{L{3.0cm}L{4.8cm}}
+\toprule
+\textbf{Finding} & \textbf{Correction} \\
+\midrule
+History readable by any role & Apply the existing role check to the history endpoint \\
+Malformed JSON returns 500 & Detect the parser error and return 400 \\
+No feedback at the scanner & Add a buzzer or a two-colour LED \\
+Station data fixed in code & Derive scanner and location from a per-scanner key \\
+No registration form & Add an administrative form for \texttt{RfidTag} \\
+Scans not linked to products & Add a foreign key from \texttt{RfidTag} to \texttt{Product} \\
+Scans lost when offline & Buffer events in flash memory with a local sequence number \\
+Plain HTTP & Use HTTPS with certificate validation on the ESP32 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Future Scope}
+Future work falls into three groups.
+
+\emph{A stronger scanner.} HTTPS, individual credentials, offline buffering and detection of duplicate events would make the scanner suitable for unattended use. A per-scanner key would also supply a true scanner identity and location, which several stations require.
+
+\emph{Stronger evidence of deposit.} A load cell, a door sensor or a proximity sensor in the container could confirm that an object of plausible weight was deposited at the time of the scan. Combined with such a measurement, the RFID event would begin to support claims about collection and not only about identification. Tags designed for metal surfaces should be tested on real laptops and phones.
+
+\emph{A deeper link to the circular economy.} Once tags refer to products, a scan at each stage could update the product history and the digital passport, trigger inspection and supply data for refurbishment. Environmental indicators should be calculated only from verified recovery data and not from scan counts.
+
+Alongside these extensions, a systematic study is needed. It should record every attempt, including failures, and report the success rate and the distribution of request time over several hundred scans at different distances, angles and mounting positions. A field trial with more than one station should follow.
+
+\section{Conclusion}\label{sec:conc}
+This paper presented ECO-TRAP, a prototype that identifies electronic devices by RFID and records each identification in the ReCircuit circular economy platform. An ESP32 and an MFRC522 reader form the scanner. An Express backend authenticates and validates each request, Prisma stores it in PostgreSQL, and a React page displays it to administrators.
+
+In a recorded demonstration, three presentations of a registered tag produced three HTTP 201 replies, three stored events and three new rows on the dashboard, with a request time of about 0.35~s. The stored history contained 19 events from two sessions. Backend tests confirmed that requests with a wrong key, an invalid UID or an unregistered tag are rejected and leave no record. They also revealed a missing role check on the history endpoint and an unsuitable status code for malformed JSON.
+
+The work establishes that physical identification can be joined to a digital electronic waste platform with inexpensive components and a small amount of additional code. It does not establish that a device was deposited or recycled, and it does not quantify reliability. With secure communication, deposit verification, a link to product records and a systematic evaluation, ECO-TRAP can serve as a practical starting point for traceability at electronic waste collection points.
+
+\section*{Data and Code Availability}
+The firmware, backend, database schema and frontend are available in the public project repository~\cite{recircuit}. The video frames used as evidence and the source files of the figures accompany this paper. The scanner key and Wi-Fi password are replaced by placeholders in the published firmware and have been cropped out of the frames.
+
+\section*{Acknowledgement}
+The author thanks everyone who assisted with the assembly, programming and recording of the ECO-TRAP prototype, and the contributors to the open-source ReCircuit repository and the Arduino MFRC522 library on which the scanner firmware depends.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

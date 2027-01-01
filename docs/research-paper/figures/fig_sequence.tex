@@ -1,0 +1,20 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}
+\foreach \i/\x/\n in {e/0/ESP32 scanner,k/4.1/API-key middleware,c/8.2/RFID controller,p/12.1/Prisma client,d/15.9/PostgreSQL}{\node[box,minimum width=2.7cm] (\i) at (\x,0) {\n};\draw[gr,dashed] (\i.south)--(\x,-8.15);}
+\newcommand{\m}[5][]{\draw[->,draw=ink,#1] (#2,#4)--node[lab,above=0.5pt,fill=white,inner sep=0.8pt]{#5}(#3,#4);}
+\m{0}{4.1}{-1.0}{POST /api/iot/rfid/scan}
+\m[dashed]{4.1}{0}{-1.75}{401 if key missing or wrong}
+\m{4.1}{8.2}{-2.3}{next()}
+\draw[->,draw=ink] (8.2,-2.6)--++(0.55,0)--++(0,-0.35)--++(-0.5,0);\node[lab,anchor=west] at (8.8,-2.78) {trim, upper-case, regex test};
+\m[dashed]{8.2}{0}{-3.5}{400 if UID is not 8, 14 or 20 hexadecimal digits}
+\m{8.2}{12.1}{-4.1}{rfidTag.findUnique}\m{12.1}{15.9}{-4.1}{SELECT by uid}
+\m[dashed]{15.9}{12.1}{-4.65}{row or none}\m[dashed]{12.1}{8.2}{-4.65}{tag or null}
+\m[dashed]{8.2}{0}{-5.25}{404 if tag is not registered}
+\m{8.2}{12.1}{-5.85}{rfidScanEvent.create}\m{12.1}{15.9}{-5.85}{INSERT}
+\m[dashed]{15.9}{12.1}{-6.4}{committed row}\m[dashed]{12.1}{8.2}{-6.4}{event with tag}
+\m[dashed]{8.2}{0}{-7.0}{201 with scan event and device details}
+\m[dashed]{8.2}{0}{-7.75}{500 if any database step throws}
+\end{tikzpicture}
+\end{document}

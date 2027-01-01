@@ -1,0 +1,11 @@
+\usepackage[T1]{fontenc}\usepackage[scaled=0.9]{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz,pgfplots}\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit,backgrounds,decorations.pathreplacing}
+\definecolor{ink}{HTML}{1B2733}\definecolor{navy}{HTML}{1F5A96}\definecolor{amber}{HTML}{D98A1F}
+\definecolor{pale}{HTML}{EAF1F8}\definecolor{paleg}{HTML}{EAF4EE}\definecolor{grn}{HTML}{2F6B4F}\definecolor{palea}{HTML}{FBF1E0}\definecolor{gr}{HTML}{6B7680}\definecolor{paler}{HTML}{F4F5F6}
+\tikzset{every picture/.style={font=\footnotesize,text=ink,line width=0.55pt,>={Stealth[length=4.5pt,width=3.6pt]}},
+ box/.style={draw=navy,fill=pale,rounded corners=1.5pt,align=center,inner sep=3pt,minimum height=7mm},
+ gbox/.style={box,draw=grn,fill=paleg},abox/.style={box,draw=amber!80!black,fill=palea},nbox/.style={box,draw=gr,fill=paler},
+ dec/.style={draw=amber!80!black,fill=palea,diamond,aspect=2.3,align=center,inner sep=0.6pt},
+ term/.style={box,rounded corners=3.4mm,draw=ink,fill=white},
+ fl/.style={->,draw=ink},lab/.style={font=\scriptsize,text=ink,inner sep=1.2pt},grp/.style={draw=gr,dashed,rounded corners=2pt,inner sep=5pt}}

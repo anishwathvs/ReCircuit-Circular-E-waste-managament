@@ -1,0 +1,10 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}
+\foreach \i/\a/\b in {0/Manual identification\\and repeated data entry/RFID tag read automatically\\by the MFRC522,1/Fragmented registers\\and spreadsheets/Central PostgreSQL database\\with linked records,2/Limited visibility of\\device arrival/Time-stamped scan history\\for administrators,3/Hardware and software\\operated in isolation/ESP32 connected to the\\ReCircuit web platform}{
+ \node[nbox,minimum width=3.55cm,minimum height=9.5mm] (p\i) at (0,-1.25*\i) {\a};
+ \node[box,minimum width=4.05cm,minimum height=9.5mm] (s\i) at (4.72,-1.25*\i) {\b};\draw[fl] (p\i)--(s\i);}
+\node[font=\footnotesize\bfseries,above=1.5mm of p0]{Observed problem};\node[font=\footnotesize\bfseries,above=1.5mm of s0]{ECO-TRAP response};
+\end{tikzpicture}
+\end{document}

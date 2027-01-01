@@ -1,0 +1,23 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}[node distance=3.6mm]
+\node[term] (a) {Requirements and component selection};
+\node[box,below=of a,minimum width=3.9cm] (b) {Circuit assembly (SPI, 3.3\,V)};
+\node[dec,below=of b] (c) {Reader version\\valid?};
+\node[box,below=of c,minimum width=3.9cm] (d) {Firmware: UID read, Wi-Fi, HTTP};
+\node[dec,below=of d] (e) {Wi-Fi\\connected?};
+\node[gbox,below=of e,minimum width=3.9cm] (f) {Prisma models, RFID route, controller};
+\node[dec,below=of f] (g) {Database\\healthy?};
+\node[dec,below=5.5mm of g] (h) {API key\\accepted?};
+\node[gbox,below=of h,minimum width=3.9cm] (i) {Admin dashboard integration};
+\node[dec,below=of i] (j) {Scan stored and\\displayed?};
+\node[term,below=of j] (k) {Functional evaluation and documentation};
+\foreach \x/\y in {a/b,b/c,d/e,f/g,i/j} \draw[fl] (\x)--(\y);
+\foreach \x/\y in {c/d,e/f,h/i,j/k} \draw[fl] (\x)--node[lab,right]{yes}(\y);\draw[fl] (g)--node[lab,left]{yes}(h);
+\foreach \x/\t in {c/Check wiring\\and supply,e/Check SSID{,}\\2.4\,GHz band,g/Check connection\\string,h/Match key with\\backend \texttt{.env},j/Inspect serial log\\and backend log}{\node[nbox,font=\scriptsize,minimum width=2.25cm] (n\x) at ($(\x)+(3.75,0)$) {\t};\draw[fl] (\x)--node[lab,above]{no}(n\x);}
+\draw[fl] (nc.north)|-(b.east);\draw[fl] (ne.north)|-(d.east);\draw[fl] (ng.north)|-(f.east);
+\draw[fl] (nh.north)|-($(g.south)!0.5!(h.north)$);
+\draw[fl] (nj.north)|-(i.east);
+\end{tikzpicture}
+\end{document}

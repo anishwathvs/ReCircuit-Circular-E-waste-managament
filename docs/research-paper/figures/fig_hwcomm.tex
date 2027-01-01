@@ -1,0 +1,11 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}
+\node[box,minimum width=2.5cm,minimum height=31mm] (e) at (0,0) {\textbf{ESP32}\\SPI controller\\[2pt]\scriptsize \texttt{SPI.begin(18,}\\\scriptsize\texttt{19, 23, 5)}};
+\node[box,minimum width=2.3cm,minimum height=31mm] (m) at (6.2,0) {\textbf{MFRC522}\\SPI peripheral\\[2pt]\scriptsize registers, FIFO,\\\scriptsize CRC unit};
+\foreach \y/\t/\d in {12/SCK (clock)/->,4/MOSI (commands)/->,-4/MISO (data{,} UID)/<-,-12/SS (chip select)/->}{\draw[\d,draw=ink] ([yshift=\y mm]e.east)--node[lab,above]{\t}([yshift=\y mm]m.west);}
+\node[nbox,minimum width=2.3cm] (t) at (6.2,-3.0) {RFID tag};\draw[<->,draw=ink] (m)--node[lab,left]{13.56\,MHz field}(t);
+\node[nbox,minimum width=2.5cm] (w) at (0,-3.0) {Wi-Fi network};\draw[<->,draw=ink] (e)--node[lab,right]{HTTP over TCP/IP}(w);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,16 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}[node distance=4mm]
+\node[term] (a) {Scan request received};
+\node[dec,below=of a] (b) {API key set\\and matching?};
+\node[dec,below=of b] (c) {UID format\\valid?};
+\node[dec,below=of c] (d) {UID found in\\RfidTag?};
+\node[gbox,below=of d] (e) {Insert RfidScanEvent};
+\node[term,below=of e] (f) {HTTP 201 with event};
+\draw[fl] (a)--(b);\foreach \x/\y in {b/c,c/d,d/e} \draw[fl] (\x)--node[lab,right]{yes}(\y);\draw[fl] (e)--(f);
+\foreach \x/\t in {b/HTTP 401\\unauthorised scanner,c/HTTP 400\\invalid UID,d/HTTP 404\\tag not registered,e/HTTP 500\\processing failure}{\node[nbox,minimum width=2.9cm] (n\x) at ($(\x)+(4.2,0)$) {\t};}
+\foreach \x in {b,c,d} \draw[fl] (\x)--node[lab,above]{no}(n\x);\draw[fl,dashed] (e)--node[lab,above]{exception}(ne);
+\node[lab,align=center,anchor=north,font=\scriptsize\itshape] at ($(ne.south)+(0,-1mm)$) {no event is stored on\\any right-hand branch};
+\end{tikzpicture}
+\end{document}

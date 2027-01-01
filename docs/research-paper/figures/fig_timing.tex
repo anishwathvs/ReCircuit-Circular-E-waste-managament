@@ -1,0 +1,11 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}[font=\scriptsize,x=3.05cm]
+\foreach \y/\n/\r in {0/Cycle A/0.367,-1.15/Cycle B/0.333}{\node[anchor=east] at (-0.03,\y) {\n};
+\fill[navy] (0,\y-0.22) rectangle (\r,\y+0.22);\fill[amber!75] (\r+0.012,\y-0.22) rectangle (\r+1.5,\y+0.22);
+\node[text=ink,anchor=south] at (\r/2,\y+0.2) {\r\,s};\node[text=ink] at (\r+0.75,\y) {programmed delay 1.5\,s};}
+\draw[->,gr] (0,-1.75)--(2.25,-1.75);\foreach \t in {0,0.5,1,1.5,2}{\draw[gr] (\t,-1.75)--(\t,-1.82);\node[anchor=north] at (\t,-1.82) {\t};}
+\node[anchor=north] at (1.1,-2.15) {Time after the JSON payload is printed (s)};
+\end{tikzpicture}
+\end{document}

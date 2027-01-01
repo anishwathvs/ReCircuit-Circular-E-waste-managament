@@ -1,0 +1,14 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}[font=\scriptsize]
+\definecolor{wr}{HTML}{C62828}\definecolor{wb}{HTML}{1E4FA3}\definecolor{wg}{HTML}{2E7D32}\definecolor{wy}{HTML}{8A8F94}\definecolor{wo}{HTML}{E07B1A}\definecolor{wp}{HTML}{5E35B1}
+\draw[draw=navy,fill=pale,rounded corners=2pt] (0,0.35) rectangle (2.35,-5.75);\draw[draw=navy,fill=pale,rounded corners=2pt] (6.35,0.35) rectangle (8.8,-5.75);
+\node[font=\footnotesize\bfseries,align=center] at (0.8,-2.7) {\rotatebox{90}{MFRC522 (RC522) module}};\node[font=\footnotesize\bfseries] at (8.25,-2.7) {\rotatebox{90}{ESP32 DevKit}};
+\foreach \i/\a/\b/\c/\n in {0/SDA (SS)/GPIO 5/wr/red,1/SCK/GPIO 18/wb/blue,2/MOSI/GPIO 23/wg/green,3/MISO/GPIO 19/wy/grey,5/GND/GND/wg/green,6/RST/GPIO 22/wo/orange,7/3.3V/3V3/wp/purple}{
+ \node[anchor=east] at (2.25,-0.75*\i) {\a};\node[anchor=west] at (6.45,-0.75*\i) {\b};
+ \draw[\c,line width=1.3pt] (2.35,-0.75*\i)--node[fill=white,text=ink,inner sep=1.5pt]{\n}(6.35,-0.75*\i);
+ \fill[ink] (2.35,-0.75*\i) circle (1.3pt) (6.35,-0.75*\i) circle (1.3pt);}
+\node[anchor=east] at (2.25,-3) {IRQ};\draw[gr] (2.35,-3)--(2.9,-3);\node[text=ink,anchor=west] at (2.85,-3) {$\times$\; not connected};
+\end{tikzpicture}
+\end{document}

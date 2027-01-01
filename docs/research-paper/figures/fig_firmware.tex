@@ -1,0 +1,24 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}[node distance=3.6mm]
+\node[term] (a) {Power-on or reset};
+\node[box,below=of a] (b) {Serial 115200; SPI; reader init; print version};
+\node[box,below=of b] (c) {Connect to Wi-Fi (up to 30\,s)};
+\node[dec,below=of c] (d) {New tag present\\and readable?};
+\node[box,below=of d] (e) {Build upper-case hex UID, keep leading zeros};
+\node[box,below=of e] (f) {Halt tag, stop Crypto1};
+\node[dec,below=of f] (g) {Wi-Fi\\connected?};
+\node[box,below=of g] (h) {POST JSON with API key (timeout 15\,s)};
+\node[dec,below=of h] (i) {Response\\is 201?};
+\node[gbox,below=of i] (j) {Print \texttt{SUCCESS!}};
+\node[box,below=of j] (k) {Wait 1.5\,s};
+\foreach \x/\y in {a/b,b/c,c/d,e/f,f/g,h/i,j/k} \draw[fl] (\x)--(\y);
+\foreach \x/\y in {d/e,g/h,i/j} \draw[fl] (\x)--node[lab,right]{yes}(\y);
+\node[nbox,font=\scriptsize] (dn) at ($(d)+(3.3,0)$) {Wait 50\,ms};\draw[fl] (d)--node[lab,above]{no}(dn);\draw[fl] (dn.north)|-($(c.south)!0.45!(d.north)$);
+\node[nbox,font=\scriptsize] (gn) at ($(g)+(3.3,0)$) {Reconnect once;\\drop scan if still\\offline};\draw[fl] (g)--node[lab,above]{no}(gn);\draw[fl] (gn.south)|-node[lab,pos=0.25,left]{online}(h.east);
+\node[nbox,font=\scriptsize] (in) at ($(i)+(3.3,0)$) {Print code and\\failure message};\draw[fl] (i)--node[lab,above]{no}(in);\draw[fl] (in.south)|-(k.east);
+\draw[fl] (gn.east)--++(3mm,0)|-node[lab,pos=0.22,left]{}([yshift=-1.2mm]k.east);
+\draw[fl] (k.west)-|([xshift=-34mm]d.west|-d.center)|-($(c.south)!0.45!(d.north)$);
+\end{tikzpicture}
+\end{document}

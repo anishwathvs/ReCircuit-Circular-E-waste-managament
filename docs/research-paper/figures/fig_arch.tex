@@ -1,0 +1,28 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}
+\node[nbox,minimum width=2.6cm,minimum height=13mm] (tag) at (0,0) {\textbf{Tagged device}\\RFID tag (UID)};
+\node[box,minimum width=2.6cm,minimum height=13mm] (rc) at (4.3,0) {\textbf{MFRC522 reader}\\13.56\,MHz};
+\node[box,minimum width=2.9cm,minimum height=13mm] (esp) at (9.1,0) {\textbf{ESP32}\\UID to JSON, HTTP client};
+\node[nbox,minimum width=2.4cm,minimum height=13mm] (wifi) at (14.3,0) {\textbf{2.4\,GHz Wi-Fi}\\local network};
+\draw[fl] (tag)--node[lab,above]{RF field}(rc);\draw[<->,draw=ink] (rc)--node[lab,above]{SPI}(esp);
+\draw[fl] ([yshift=2mm]esp.east)--node[lab,above]{HTTP POST}([yshift=2mm]wifi.west);\draw[fl,dashed] ([yshift=-2mm]wifi.west)--node[lab,below]{201 / error}([yshift=-2mm]esp.east);
+\node[abox,minimum width=3.1cm,minimum height=13mm] (key) at (14.3,-2.9) {\textbf{Scanner check}\\\texttt{x-api-key} header};
+\node[gbox,minimum width=3.0cm,minimum height=13mm] (ctl) at (9.6,-2.9) {\textbf{RFID controller}\\UID validation, lookup};
+\node[gbox,minimum width=2.4cm,minimum height=13mm] (pr) at (5.3,-2.9) {\textbf{Prisma ORM}\\typed queries};
+\node[gbox,minimum width=2.9cm,minimum height=13mm] (db) at (0.15,-2.9) {\textbf{Neon PostgreSQL}\\RfidTag, RfidScanEvent};
+\draw[fl] ([xshift=3mm]wifi.south)--node[lab,right,pos=0.2]{request}([xshift=3mm]key.north);\draw[fl,dashed] ([xshift=-3mm]key.north)--node[lab,left,pos=0.8]{response}([xshift=-3mm]wifi.south);
+\draw[fl] (key)--node[lab,above]{valid key}(ctl);\draw[<->,draw=ink] (ctl)--(pr);\draw[<->,draw=ink] (pr)--node[lab,above]{SQL / TLS}(db);
+\node[box,minimum width=3.6cm,minimum height=13mm] (ui) at (3.2,-5.8) {\textbf{React admin dashboard}\\polls every 3\,s};
+\node[abox,minimum width=3.6cm,minimum height=13mm] (jwt) at (9.6,-5.8) {\textbf{Scan history route}\\JWT bearer token};
+\draw[fl] ([yshift=2mm]ui.east)--node[lab,above]{GET /scans}([yshift=2mm]jwt.west);\draw[fl,dashed] ([yshift=-2mm]jwt.west)--node[lab,below]{latest 50 events}([yshift=-2mm]ui.east);
+\draw[<->,draw=ink] (jwt)--(ctl);
+\begin{scope}[on background layer]
+\node[grp,fit=(tag)(rc)(esp)] (ph){};\node[font=\scriptsize\bfseries,text=gr,anchor=south west] at (ph.north west) {Physical identification and embedded layer};
+\node[grp,fit=(key)(ctl)(pr)(db)] (app){};\node[font=\scriptsize\bfseries,text=gr,anchor=south west] at (app.north west) {Application and persistence layers (Express backend and cloud database)};
+\node[grp,fit=(ui)(jwt)] (pl){};\node[font=\scriptsize\bfseries,text=gr,anchor=south west] at (pl.north west) {Presentation layer};
+\end{scope}
+\draw[amber!80!black,line width=1pt,dash pattern=on 4pt off 2pt] (12.0,-1.55)--(16.1,-1.55);\node[lab,text=ink,anchor=east,font=\scriptsize\itshape] at (11.95,-1.55) {authentication boundary};
+\end{tikzpicture}
+\end{document}

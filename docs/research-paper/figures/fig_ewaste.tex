@@ -1,0 +1,13 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[width=8.9cm,height=5.2cm,ybar=1.5pt,bar width=15pt,ymin=0,ymax=95,symbolic x coords={2010,2022,2030},xtick=data,enlarge x limits=0.28,
+ xticklabels={2010,2022,2030 (projected)},ytick={0,20,40,60,80},yticklabels={0,20,40,60,80},ylabel={Mass (billion kg)},ylabel style={font=\footnotesize},tick label style={font=\footnotesize},ymajorgrids,grid style={gray!25},axis line style={gr},axis x line*=bottom,axis y line*=left,tick style={gr},
+ nodes near coords,every node near coord/.append style={font=\scriptsize,text=ink},point meta=explicit symbolic]
+\addplot[fill=navy,draw=none] coordinates {(2010,34)[34](2022,62)[62](2030,82)[82]};
+\addplot[fill=amber,draw=none] coordinates {(2010,8)[8](2022,13.8)[13.8](2030,16.4)[16.4]};
+\end{axis}
+\begin{scope}[shift={(0.1,4.0)},font=\scriptsize]\fill[navy] (0,0) rectangle (0.25,0.2);\node[anchor=west] at (0.28,0.1) {Generated};\fill[amber] (2.0,0) rectangle (2.25,0.2);\node[anchor=west] at (2.28,0.1) {Documented formal collection and recycling};\end{scope}
+\end{tikzpicture}
+\end{document}

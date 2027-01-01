@@ -1,0 +1,15 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}[font=\scriptsize]
+\foreach \y/\n/\f in {0/Administrator/paler,-1.75/Scanner station/pale,-3.5/Backend/paleg,-5.25/Database/palea,-7/Dashboard/pale}{\draw[draw=gr,fill=\f!45!white] (0,\y+0.8) rectangle (17.9,\y-0.95);\node[rotate=90,font=\scriptsize\bfseries] at (0.3,\y-0.07) {\n};\draw[gr] (0.6,\y+0.8)--(0.6,\y-0.95);}
+\tikzset{s/.style={draw=ink,fill=white,rounded corners=1.5pt,align=center,inner sep=2.5pt,minimum height=9.5mm,minimum width=2.35cm}}
+\node[s] (r1) at (2.1,-0.07) {1. Register UID,\\device name, type};\node[s] (r2) at (5.3,-0.07) {2. Attach tag\\to device};
+\node[s] (s1) at (5.3,-1.82) {3. Power scanner,\\join Wi-Fi};\node[s] (s2) at (8.3,-1.82) {4. Present tag,\\read UID};\node[s] (s3) at (11.3,-1.82) {5. POST UID\\with API key};\node[s] (s4) at (16.4,-1.82) {10. Print result\\on serial port};
+\node[s] (b1) at (11.3,-3.57) {6. Verify key,\\validate UID};\node[s] (b2) at (13.85,-3.57) {7. Look up\\registered tag};\node[s] (b3) at (16.4,-3.57) {9. Return 201\\or error code};\node[s] (b4) at (5.3,-3.57) {12. Return latest\\50 events (JWT)};
+\node[s] (d0) at (2.1,-5.32) {Registered\\tag record};\node[s] (d1) at (13.85,-5.32) {8. Insert\\scan event};\node[s] (d2) at (8.3,-5.32) {Stored scan\\history};
+\node[s] (u1) at (2.1,-7.07) {11. Poll history\\every 3\,s};\node[s] (u2) at (5.3,-7.07) {13. Update latest\\device and table};
+\draw[fl] (r1)--(r2);\draw[fl] (r1)--(d0);\draw[fl] (r2)--(s1);\draw[fl] (s1)--(s2);\draw[fl] (s2)--(s3);\draw[fl] (s3)--(b1);\draw[fl] (b1)--(b2);\draw[fl] (b2)--(d1);\draw[fl] (d1.east)-|(b3.south);\draw[fl] (b3)--(s4);
+\draw[fl] (d1)--(d2);\draw[fl] (d2.north)|-(b4.east);\draw[fl] (b4)--(u2);\draw[fl] (u1.east)-|($(u1.east)+(0.42,0)$)|-(b4.west);
+\end{tikzpicture}
+\end{document}

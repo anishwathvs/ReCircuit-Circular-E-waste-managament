@@ -1,0 +1,13 @@
+\documentclass[border=1pt]{standalone}
+\input{common}
+\begin{document}
+\begin{tikzpicture}[font=\scriptsize]
+\node[box,minimum width=2.1cm] (rc) at (0,0) {MFRC522 reader};\node[box,minimum width=2.1cm] (esp) at (0,-1.5) {ESP32 DevKit};\draw[<->,draw=ink] (rc)--node[lab,right]{SPI}(esp);
+\node[gbox,minimum width=2.5cm] (be) at (5.9,-1.5) {Express backend\\port 5001};\node[box,minimum width=2.5cm] (fe) at (5.9,0) {React/Vite client\\port 5173};\draw[<->,draw=ink] (fe)--node[lab,right]{JWT}(be);
+\draw[<->,draw=ink] (esp)--node[lab,above]{HTTP, Wi-Fi LAN}node[lab,below]{x-api-key}(be);
+\node[abox,minimum width=2.9cm] (db) at (5.9,-3.55) {Neon PostgreSQL (cloud)};\draw[<->,draw=ink] (be)--node[lab,left]{Prisma, Internet}(db);
+\node[nbox,minimum width=2.5cm] (ard) at (0,-3.55) {Arduino IDE\\Serial Monitor};\draw[<->,draw=ink] (esp)--node[lab,right]{USB, 115200 baud}(ard);
+\begin{scope}[on background layer]\node[grp,fit=(rc)(esp)] (g1){};\node[grp,fit=(fe)(be)] (g2){};\end{scope}
+\node[font=\scriptsize\bfseries,text=gr,above=0.3mm of g1]{Scanner station};\node[font=\scriptsize\bfseries,text=gr,above=0.3mm of g2]{Development laptop};
+\end{tikzpicture}
+\end{document}
