@@ -56,11 +56,10 @@ Read range, effect of metal, read accuracy or success rate, several tags or scan
 
 ## 6. References
 
-All 27 entries were checked through search results, publisher or index listings, or the source repository. Several publisher sites could not be opened directly from the working environment, so the full text of most papers was not read. Before submission please:
+The 17 entries with a DOI were compared with the Crossref register on 1 January 2027: title, authors, journal, year, volume and pages agree. The others (reports, rules, standards, data sheets, documentation, the repository and [21]) were checked through search results or the source repository. The NXP and Espressif data sheets could not be opened from the working environment; their values come from search results. The full text of most papers was not read. Before submission please:
 
 - open each cited paper and confirm that the sentence citing it is fair;
-- add page numbers and DOI for [19] (Maier et al.), which could not be confirmed and were left out;
-- confirm the author list of [21] (IRJET) from the PDF, as the match was likely but not certain. The two sample papers were not attached to the request, so the standard IEEE conference layout was used.
+- confirm the author list of [21] (IRJET), which is not in Crossref, from the PDF. The match was likely but not certain. The two sample papers were not attached to the request, so the standard IEEE conference layout was used.
 
 ## 7. Images
 
