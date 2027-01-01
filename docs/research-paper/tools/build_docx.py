@@ -155,7 +155,7 @@ def edge(tc, **e):
         x = OxmlElement('w:' + k); [x.set(qn('w:' + a), v) for a, v in (('val', 'single'), ('sz', str(sz)), ('space', '0'), ('color', '000000'))]; b.append(x)
 
 kids = list(doc.element.body); txt = lambda e: ''.join(t.text or '' for t in e.iter(qn('w:t')))
-for lab, n in SHIFT.items():          # let a full-width float drift, as LaTeX does, to avoid gaps
+for lab, n in ((a, b) for a, b in SHIFT.items() if b):          # let a full-width float drift, as LaTeX does, to avoid gaps
     kids = list(doc.element.body); i = next(j for j, e in enumerate(kids) if txt(e).replace(' ', '') == 'ZZWIDEZZ' + lab)
     k = next(j for j in range(i, len(kids)) if txt(kids[j]).startswith('ZZNARROWZZ'))
     block = kids[i:k + 1]; target = kids[k + n] if n > 0 else kids[i + n - 1]
@@ -231,4 +231,17 @@ for v in doc.part.numbering_part.element.iter(qn('w:lvlText')):
     if re.fullmatch(r'%\d\.', v.get(qn('w:val'))): v.set(qn('w:val'), v.get(qn('w:val'))[:-1] + ')')
 cp = doc.core_properties; cp.title, cp.author = title, name; cp.last_modified_by = name
 assert not [p.text for p in doc.paragraphs if 'ZZ' in p.text], [p.text[:60] for p in doc.paragraphs if 'ZZ' in p.text]
+def strict_order(root):
+    """Put property elements in the order of the WordprocessingML schema."""
+    O = {'pPr': 'pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment textboxTightWrap outlineLvl divId cnfStyle rPr sectPr pPrChange',
+         'rPr': 'rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish oMath',
+         'tblPr': 'tblStyle tblpPr tblOverlap bidiVisual tblStyleRowBandSize tblStyleColBandSize tblW jc tblCellSpacing tblInd tblBorders shd tblLayout tblCellMar tblLook tblCaption',
+         'tcPr': 'cnfStyle tcW gridSpan hMerge vMerge tcBorders shd noWrap tcMar textDirection tcFitText vAlign hideMark',
+         'tcBorders': 'top start left bottom end right insideH insideV',
+         'sectPr': 'headerReference footerReference footnotePr endnotePr type pgSz pgMar paperSrc pgBorders lnNumType pgNumType cols formProt vAlign noEndnote titlePg textDirection bidi rtlGutter docGrid'}
+    for tag, o in O.items():
+        o = o.split()
+        for e in root.iter(qn('w:' + tag)):
+            e[:] = sorted(e, key=lambda c: o.index(c.tag.split('}')[1]) if c.tag.split('}')[1] in o else 99)
+strict_order(doc.element); strict_order(doc.styles.element)
 doc.save(N + '.docx')
